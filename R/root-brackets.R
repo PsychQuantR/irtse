@@ -13,18 +13,26 @@ root_brackets <- function(T, a, b, estimator, interval) {
     return(list(low = low, high = high))
   }
   grid <- wle_grid(a, b, interval)
-  derivatives <- grid_equation(grid, a, b, derivative = TRUE)
+  parts <- grid_parts(grid, a, b)
+  derivatives <- parts$derivative
   extrema <- which(sign(derivatives[-length(grid)]) * sign(derivatives[-1L]) < 0)
   roots <- derivative_extrema(grid, derivatives, a, b)
   if (length(extrema)) {
     roots <- c(roots, refine_roots(rep(0, length(extrema)), grid[extrema],
                           grid[extrema + 1L], a, b, estimator, derivative = TRUE))
   }
-  grid <- sort(unique(c(grid, roots)))
+  added <- setdiff(roots, grid)
+  if (length(added)) {
+    added_parts <- grid_parts(added, a, b)
+    order <- order(c(grid, added))
+    grid <- c(grid, added)[order]
+    parts <- list(value = c(parts$value, added_parts$value)[order],
+                  size = c(parts$size, added_parts$size)[order])
+  }
   brackets <- vapply(T, function(total) {
-    f <- grid_equation(grid, a, b, T = total)
-    hits <- which(f == 0)
-    changes <- which(sign(f[-length(f)]) * sign(f[-1L]) < 0)
+    signs <- grid_signs(total, grid, parts, a, b)
+    hits <- which(signs == 0)
+    changes <- which(signs[-length(signs)] * signs[-1L] < 0)
     if (length(hits) + length(changes) != 1L) {
       root_error(total, estimator, "zero or multiple roots on the grid and its extrema")
     }
@@ -48,15 +56,41 @@ wle_grid <- function(a, b, interval) {
   sort(unique(points[points >= interval[[1L]] & points <= interval[[2L]]]))
 }
 
-grid_equation <- function(grid, a, b, T = 0, derivative = FALSE) {
-  # Evaluate every point, with bounded temporary matrix sizes.
-  size <- max(1L, floor(1e6 / length(a)))
-  starts <- seq(1, length(grid), by = size)
-  unlist(lapply(starts, function(start) {
-    indices <- seq.int(start, min(length(grid), start + size - 1L))
-    equation <- estimate_equation(grid[indices], a, b, "WLE", T)
-    if (derivative) equation$derivative else equation$scaled_value
-  }), use.names = FALSE)
+# What the grid needs of the WLE estimating function and does not depend on the
+# total T, from one evaluation of every point in blocks of rows: the function
+# without its total (`value`), the sum of the absolute terms of `value` (`size`)
+# and the derivative.
+grid_parts <- function(grid, a, b) {
+  blocks <- lapply(row_blocks(length(grid), length(a)), function(rows) {
+    items <- item_rows(grid[rows], a, b, "WLE")
+    if (any(!is.finite(items$largest))) representation_error("estimating equation")
+    terms <- score_terms(items, a)
+    tails <- exp(terms$logs)
+    list(value = rowSums(terms$bounded) + rowSums(terms$signs * tails) +
+           items$correction,
+         size = rowSums(abs(terms$bounded)) + rowSums(tails) + abs(items$correction),
+         derivative = -exp(items$log_information) + items$correction_derivative)
+  })
+  part <- function(name) unlist(lapply(blocks, `[[`, name), use.names = FALSE)
+  list(value = part("value"), size = part("size"),
+       derivative = finite_value(part("derivative"), "estimating derivative"))
+}
+
+# The sign of the scaled value of estimate_equation() at every point of the grid
+# for one total. That value and `total + value` round the same terms: the terms
+# of one ability differ by the rounding of a logarithm and an exponential, and the
+# two sums by the rounding of at most 3J + 2 additions. In the supported range,
+# with fewer than 1e5 items, both differences stay below 1e-10 of the sum of
+# the absolute terms. So the two have the same sign, and neither is 0, wherever
+# `total + value` exceeds 1e-9 of that sum. The other points are evaluated with
+# estimate_equation() itself.
+grid_signs <- function(total, grid, parts, a, b) {
+  value <- total + parts$value
+  close <- which(!(abs(value) > 1e-9 * (abs(total) + parts$size)))
+  if (length(close)) {
+    value[close] <- estimate_equation(grid[close], a, b, "WLE", total)$scaled_value
+  }
+  sign(value)
 }
 
 sampled_extrema <- function(values) {
@@ -71,7 +105,7 @@ sampled_extrema <- function(values) {
 
 derivative_extrema <- function(grid, derivatives, a, b) {
   candidates <- sampled_extrema(derivatives)
-  derivative <- function(t) estimate_equation(t, a, b, "WLE")$derivative
+  derivative <- function(t) estimate_derivative(t, a, b, "WLE")
   roots <- numeric()
   for (j in seq_along(candidates$indices)) {
     i <- candidates$indices[[j]]

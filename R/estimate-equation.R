@@ -5,6 +5,15 @@
 # depend on the number of abilities.
 equation_block <- function(J) max(1L, as.integer(floor(1e6 / J)))
 
+# The row numbers 1 to n in blocks of at most equation_block(J) rows.
+row_blocks <- function(n, J) {
+  size <- equation_block(J)
+  starts <- if (n == 0L) 1L else seq.int(1L, n, by = size)
+  lapply(starts, function(start) {
+    seq_len(n)[seq.int(start, length.out = min(size, n - start + 1L))]
+  })
+}
+
 # The estimating equation at each ability `theta` with its total `T` (recycled
 # to the length of `theta`). Every row is computed from that row alone, so the
 # rows are evaluated in blocks of equation_block() rows, which bounds the size of
@@ -15,12 +24,8 @@ equation_block <- function(J) max(1L, as.integer(floor(1e6 / J)))
 # row, and an evaluation at once runs it first. So the blocks change neither a
 # returned double nor the error a call stops with.
 estimate_equation <- function(theta, a, b, estimator, T = 0) {
-  n <- length(theta)
-  T <- rep_len(T, n)
-  size <- equation_block(length(a))
-  starts <- if (n == 0L) 1L else seq.int(1L, n, by = size)
-  parts <- lapply(starts, function(start) {
-    rows <- seq_len(n)[seq.int(start, length.out = min(size, n - start + 1L))]
+  T <- rep_len(T, length(theta))
+  parts <- lapply(row_blocks(length(theta), length(a)), function(rows) {
     equation_rows(theta[rows], a, b, estimator, T[rows])
   })
   part <- function(name) unlist(lapply(parts, `[[`, name), use.names = FALSE)
@@ -36,70 +41,106 @@ estimate_equation <- function(theta, a, b, estimator, T = 0) {
        log_scale = scale)
 }
 
+# The derivative of the estimating equation, which does not depend on the total:
+# the element `derivative` of estimate_equation() at every ability.
+estimate_derivative <- function(theta, a, b, estimator) {
+  parts <- lapply(row_blocks(length(theta), length(a)), function(rows) {
+    items <- item_rows(theta[rows], a, b, estimator)
+    if (any(!is.finite(items$largest))) representation_error("estimating equation")
+    -exp(items$log_information) + items$correction_derivative
+  })
+  finite_value(unlist(parts, use.names = FALSE), "estimating derivative")
+}
+
 # The quantities of the estimating equation for one block of rows, before the
 # checks of estimate_equation(). A row whose largest log weight is not finite
 # gives values that are not finite here; the caller stops on it.
 equation_rows <- function(theta, a, b, estimator, T) {
-  eta <- sweep(outer(theta, b, "-"), 2L, a, "*")
-  probabilities <- log_probabilities(eta)
-  terms <- score_terms(eta, a, T, probabilities)
-  log_weights <- sweep(probabilities$p + probabilities$q, 2L, 2 * log(a), "+")
-  largest <- apply(log_weights, 1L, max)
+  items <- item_rows(theta, a, b, estimator)
+  terms <- score_terms(items, a)
+  residual <- compensated_rows(terms$bounded, T)
+  logs <- cbind(log(abs(residual)), terms$logs, log(abs(items$correction)))
+  scale <- row_max(logs)
+  scale[scale == -Inf] <- 0 # An exactly zero function needs no rescaling.
+  signs <- cbind(sign(residual), terms$signs, sign(items$correction))
+  value <- compensated_rows(signs * exp(logs - scale))
+  slope <- items$correction_derivative
+  scaled_derivative <- -exp(items$log_information - scale) +
+    sign(slope) * exp(log(abs(slope)) - scale)
+  list(largest = items$largest, log_information = items$log_information,
+       value = value, scale = scale, scaled_derivative = scaled_derivative,
+       correction_derivative = slope)
+}
+
+# What the rows need from the items and what does not depend on the total T: the
+# logits, the log probability of the less likely response of every item (`tail`),
+# the log information and, for the WLE, the correction and its derivative.
+item_rows <- function(theta, a, b, estimator) {
+  n <- length(theta)
+  eta <- (matrix(theta, n, length(b)) - rep(b, each = n)) * rep(a, each = n)
+  distance <- abs(checked_logits(eta))
+  tail <- stats::plogis(-distance, log.p = TRUE)
+  body <- stats::plogis(distance, log.p = TRUE)
+  log_weights <- tail + body + rep(2 * log(a), each = n)
+  largest <- row_max(log_weights)
   weights <- exp(log_weights - largest)
   total <- rowSums(weights)
-  log_information <- largest + log(total)
-  correction <- correction_derivative <- numeric(length(theta))
+  correction <- correction_derivative <- numeric(n)
   if (estimator == "WLE") {
-    adjustment <- wle_adjustment(weights, total, eta, a, probabilities)
-    correction <- adjustment$value
-    correction_derivative <- adjustment$derivative
+    third <- rowSums(weights * (-tanh(eta / 2)) * rep(a, each = n)) / total
+    u <- exp(tail) * exp(body)
+    fourth <- rowSums(weights * (1 - 6 * u) * rep(a^2, each = n)) / total
+    correction <- third / 2
+    correction_derivative <- (fourth - third^2) / 2
   }
-  logs <- cbind(terms$logs, log(abs(correction)))
-  signs <- cbind(terms$signs, sign(correction))
-  scale <- apply(logs, 1L, max)
-  scale[scale == -Inf] <- 0 # An exactly zero function needs no rescaling.
-  value <- compensated_rows(signs * exp(logs - scale))
-  scaled_derivative <- -exp(log_information - scale) +
-    sign(correction_derivative) * exp(log(abs(correction_derivative)) - scale)
-  list(largest = largest, log_information = log_information, value = value,
-       scale = scale, scaled_derivative = scaled_derivative,
+  list(eta = eta, tail = tail, largest = largest,
+       log_information = largest + log(total), correction = correction,
        correction_derivative = correction_derivative)
 }
 
-score_terms <- function(eta, a, T, probabilities) {
+# The terms whose sum with the total T and the correction is the estimating
+# function. An item with a logit in (-1, 1) enters as -a / 2 and the deviation of
+# a P from it; any other item enters as -a (positive logit) or 0 and the tail
+# term a Q or -a P, given by its logarithm and sign. `bounded` holds the terms
+# other than the tail terms, without the columns that are 0 in every row.
+score_terms <- function(items, a) {
+  eta <- items$eta
+  n <- nrow(eta)
   positive <- eta > 0
-  central <- abs(eta) < 1
-  constant <- -sweep(positive, 2L, a, "*")
-  halves <- matrix(rep(a / 2, each = nrow(eta)), nrow = nrow(eta))
-  constant[central] <- -halves[central]
-  deviation <- matrix(0, nrow(eta), ncol(eta))
+  is_central <- abs(eta) < 1
+  central <- which(is_central)
+  halves <- rep(a / 2, each = n)[central]
+  constant <- -(positive * rep(a, each = n))
+  constant[central] <- -halves
+  deviation <- matrix(0, n, ncol(eta))
   # Keep the deviation from 1/2 separately even when probabilities round to it.
-  deviation[central] <- -halves[central] * tanh(eta[central] / 2)
-  residual <- compensated_rows(cbind(constant, deviation), T)
-  logs <- sweep(ifelse(positive, probabilities$q, probabilities$p), 2L, log(a), "+")
+  deviation[central] <- -halves * tanh(eta[central] / 2)
+  logs <- items$tail + rep(log(a), each = n)
   logs[central] <- -Inf
-  list(logs = cbind(log(abs(residual)), logs),
-       signs = cbind(sign(residual), ifelse(positive, 1, -1)))
+  in_constant <- colSums(positive | is_central) > 0
+  in_deviation <- colSums(is_central) > 0
+  list(bounded = cbind(constant[, in_constant, drop = FALSE],
+                       deviation[, in_deviation, drop = FALSE]),
+       logs = logs, signs = 2 * positive - 1)
 }
 
-wle_adjustment <- function(weights, total, eta, a, probabilities) {
-  weighted <- function(x, powers) rowSums(sweep(x, 2L, powers, "*"))
-  third <- weighted(weights * (-tanh(eta / 2)), a) / total
-  u <- exp(probabilities$p) * exp(probabilities$q)
-  fourth <- weighted(weights * (1 - 6 * u), a^2) / total
-  list(value = third / 2, derivative = (fourth - third^2) / 2)
+# The largest element of every row.
+row_max <- function(x) {
+  n <- nrow(x)
+  x[seq_len(n) + (max.col(x, "first") - 1) * n]
 }
 
+# Sum every row from left to right and add the rounding errors of its additions
+# (Neumaier). The error of one addition is formed without comparing the operands
+# (Knuth); it is exact whenever the sum does not overflow.
 compensated_rows <- function(terms, initial = 0) {
   total <- rep_len(initial, nrow(terms))
   compensation <- numeric(nrow(terms))
   for (j in seq_len(ncol(terms))) {
     term <- terms[, j]
     next_total <- total + term
-    larger <- abs(total) >= abs(term)
-    error <- ifelse(larger, (total - next_total) + term,
-                    (term - next_total) + total)
-    compensation <- compensation + error
+    added <- next_total - total
+    compensation <- compensation + ((total - (next_total - added)) + (term - added))
     total <- next_total
   }
   total + compensation

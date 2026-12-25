@@ -16,8 +16,11 @@ exp_value <- function(log_abs, sign = 1, what = "value") {
 }
 
 log_add <- function(x, y) {
-  largest <- pmax(x, y)
-  result <- largest + log1p(exp(-abs(x - y)))
+  difference <- x - y
+  largest <- x
+  below <- which(difference < 0)
+  largest[below] <- y[below]
+  result <- largest + log1p(exp(-abs(difference)))
   result[largest == -Inf] <- -Inf
   result
 }
@@ -49,7 +52,9 @@ signed_log_mean <- function(log_terms, factors, what = "coefficient polynomial",
 
 checked_logits <- function(eta) {
   finite_value(eta, "a logit")
-  if (any(eta != 0 & tanh(eta / 2) == 0)) representation_error("a logit")
+  # tanh(eta / 2) can be 0 only where eta / 2 underflows.
+  tiny <- eta[eta != 0 & abs(eta) < 1e-300]
+  if (any(tanh(tiny / 2) == 0)) representation_error("a logit")
   eta
 }
 
