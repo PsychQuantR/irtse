@@ -16,23 +16,24 @@ Unreleased development version.
 
 * The help page of `se_select()` and the README state the scope of the rule for
   both estimators, and that the proofs have not been published. They no longer
-  give a formula for the sign of the term of order `J^(-3/2)`: it held only for a
-  rule that switches by the sign of Delta_2.
+  give a formula for the sign of the term of order `J^(-3/2)`: it does not hold
+  for every rule, for example not where the rule switches at a zero of Delta_3
+  within `margin`.
 
 * The tests need testthat 3.2.0 or later.
 
 * A design with few items whose lattice is wider than 1e6, such as `a = c(1,
   999.999)`, is enumerated by its response patterns when these are within the
   atom limit of the calling function. It was refused before. Above that limit
-  it still is, and the message now also gives the number of patterns and the
-  limit. With the WLE such a design usually has several roots, and the call stops
-  for that reason.
+  it still is, and the message now also says that the patterns are more than the
+  limit, and names the limit. With the WLE such a design usually has several
+  roots, and the call stops for that reason.
 
 * Exact enumeration is faster and returned the same doubles as before in every
-  design compared. The search for WLE roots evaluates its grid once instead of once for every total; bisections
-  whose outcome is certain are followed without evaluating the estimating
-  equation; on a wide lattice with few attainable totals the law is carried on
-  those totals only. On one machine (R 4.6.2, x86_64 Linux) `se_boot(rep(1, J),
+  design compared. The search for WLE roots evaluates its grid once instead of
+  once for every total; bisections whose outcome is certain are followed without
+  evaluating the estimating equation; on a wide lattice with few attainable
+  totals the law is carried on those totals only. On one machine (R 4.6.2, x86_64 Linux) `se_boot(rep(1, J),
   seq(-2, 2, length.out = J), 0, "WLE")` took 26 s at J = 100 and now takes
   0.5 s, the same call with the MLE took 31 s at J = 1000 and now takes 12.5 s,
   and one evaluation of the law for `a = c(999, rep(0.001, 999))` took 110 s and

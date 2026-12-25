@@ -60,7 +60,8 @@ the ability and the direction of the switch, and cannot be chosen by the
 user. Always reporting one SE costs at most |D_J|, of order \code{J^(-2)}. A
 margin does not remove the term: the rule then switches at an edge of the
 margin band or at a zero of Delta_3 inside the band, not at the zero of
-Delta_2.
+Delta_2. For these switches the statement rests on the same expansion and on
+exact computations; the proof was written for a switch at a zero of Delta_2.
 \item For the MLE and a 2P design with half the items (a, b) = (1, -1/2) and
 half (2, 1), at ability 0.01805334808 near a zero of Delta_2, sign selection
 exceeds both fixed scaled risks by 18.1\%, 16.9\%, 9.1\% and 4.6\% of
