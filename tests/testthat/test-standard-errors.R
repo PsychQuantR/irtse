@@ -184,7 +184,12 @@ test_that("Lattice limits", {
 # Requirement: Limits of exact enumeration
 # spec-example: irtse-standard-errors / wide lattices with few items
 test_that("A short test on a wide lattice is enumerated by response patterns", {
-  # Values from an independent enumeration in 60-digit arithmetic.
+  # Every design is commensurable with a lattice wider than 1e6.
+  for (a in list(c(1, 999999/1000), c(0.001, 1000), c(1, 1.5, 999.999))) {
+    expect_gt(sum(irtse:::lattice_weights(a)$weights), 1e6)
+    expect_identical(irtse:::atom_plan(a, "MLE", 2000, "risk_diff()")$type, "patterns")
+  }
+  # Values from an independent enumeration in arithmetic with 60 digits or more.
   expect_equal(se_boot(c(1, 999999/1000), c(0, 0), 0, "MLE"),
                0.0075966159361032942, tolerance = 1e-10)
   expect_equal(se_boot(c(0.001, 1000), c(0, 0), 0, "MLE"),
@@ -194,10 +199,10 @@ test_that("A short test on a wide lattice is enumerated by response patterns", {
   expect_equal(r$smse_info, 3.9183189641619801, tolerance = 1e-10)
   expect_equal(r$smse_boot, 0.00041981190504267506, tolerance = 1e-10)
   b <- c(-0.5, 0.25, 1)
-  r <- risk_diff(c(1, 1.5, 499.999), b, 0.5, "MLE")
-  expect_equal(r$h_true, 1.0023254079556856, tolerance = 1e-10)
-  expect_equal(r$smse_info, 0.92097188040984414, tolerance = 1e-10)
-  expect_equal(r$smse_boot, 0.0047644731692981931, tolerance = 1e-10)
+  r <- risk_diff(c(1, 1.5, 999.999), b, 0.5, "MLE")
+  expect_equal(r$h_true, 1.0072012872452164, tolerance = 1e-10)
+  expect_equal(r$smse_info, 0.94710759280660392, tolerance = 1e-10)
+  expect_equal(r$smse_boot, 0.0049373477754175281, tolerance = 1e-10)
   # The WLE has several roots in such a design; the call reaches the search.
   expect_error(se_boot(c(0.001, 1000), c(0, 0), 0, "WLE"), "^WLE root for T")
 })

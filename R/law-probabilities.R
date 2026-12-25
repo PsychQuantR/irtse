@@ -18,8 +18,8 @@ lattice_probabilities <- function(weights, log_p, log_q) {
 }
 
 # lattice_probabilities() at the attainable totals `points`, carrying only the
-# totals attained so far. The same additions in the same order give the same
-# doubles; the time depends on the number of atoms, not on the lattice width.
+# totals attained so far. It makes the same additions in the same order; the
+# time depends on the number of atoms, not on the lattice width.
 sparse_lattice_probabilities <- function(weights, log_p, log_q, points) {
   totals <- mass <- 0
   for (j in seq_along(weights)) {

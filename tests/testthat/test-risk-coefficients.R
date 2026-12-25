@@ -151,13 +151,15 @@ test_that("Scaling of Delta_3 under a common discrimination", {
 # spec-example: irtse-risk-coefficients / Delta_3 table for the WLE
 test_that("Exact values of Delta_3 for the WLE", {
   # Every design average k3 to k7 and every term of the polynomial enters at
-  # least one row; the last three rows have unequal discriminations.
+  # least one row; the rows with a = c(1, 2) and c(1, 7/5) have unequal
+  # discriminations.
   cases <- list(
     list(a = 1, b = 0, expected = -44/3),
     list(a = 1, b = log(4), expected = -201987875/196608),
     list(a = c(1, 1), b = c(-log(5), log(5)), expected = -13284/625),
     list(a = c(1, 1, 1), b = c(-log(4), -log(4), log(4)),
          expected = 2923575/65536),
+    list(a = c(1, 1), b = c(log(19), -log(19)), expected = 5319028000/390963),
     list(a = c(1, 2), b = c(0, 0), expected = -738752/46875),
     list(a = c(1, 2), b = c(log(3/2), log(9) / 2),
          expected = -6835759084/31640625),
@@ -177,7 +179,7 @@ test_that("Exact values of Delta_3 for the WLE", {
 # Requirement: Third-order coefficient
 test_that("Delta_3 of the WLE is negative for identical Rasch items", {
   # With u = P Q, Delta_3 = (3840 u^3 - 19296 u^2 + 12676 u - 2067) / (768 u^4).
-  for (P in c(1e-3, 0.01, 0.05, 0.2, 0.35, 0.5, 0.7, 0.99)) {
+  for (P in c(1e-3, 0.01, 0.05, 0.2, 0.35, 0.5, 0.7, 0.99, 0.999)) {
     u <- P * (1 - P)
     expected <- (3840 * u^3 - 19296 * u^2 + 12676 * u - 2067) / (768 * u^4)
     observed <- delta3(rep(1, 3), rep(0, 3), qlogis(P), "WLE")

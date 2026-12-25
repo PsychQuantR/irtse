@@ -125,3 +125,19 @@ test_that("The law of T is that of the plain convolution on both kinds of lattic
                      expected[points + 1])
   }
 })
+
+# Requirement: Exact law of the sufficient statistic
+test_that("The law of T does not depend on how many probabilities are added together", {
+  # In some builds of R, exp() rounds one small number unlike the same number in a
+  # vector. Two items with nearly equal logits add a single pair.
+  set.seed(3)
+  for (difference in 10^runif(200, -9.5, -7.5)) {
+    eta <- c(0.5, 0.5 - difference, rnorm(1))
+    log_p <- plogis(eta, log.p = TRUE)
+    log_q <- plogis(-eta, log.p = TRUE)
+    expected <- plain_convolution(c(1, 1, 1), log_p, log_q)
+    expect_identical(irtse:::lattice_probabilities(c(1, 1, 1), log_p, log_q), expected)
+    expect_identical(irtse:::sparse_lattice_probabilities(c(1, 1, 1), log_p, log_q, 0:3),
+                     expected)
+  }
+})

@@ -56,8 +56,9 @@
 #' the law-based functions: totals, estimating equations, estimates, the law at
 #' `theta` and at each estimate, and every report and rule coefficient at an
 #' estimate. The `se_info`, `delta2` and `delta3` fields of `se_select()` still use
-#' the supplied discriminations. Identified totals form one atom and can give
-#' an exactly zero bootstrap SE; this is the second exception.
+#' the supplied discriminations. Identified totals form one atom or, on a lattice
+#' wider than 1e6, have the same estimate; they can give an exactly zero
+#' bootstrap SE. This is the second exception.
 #' The third is a risk term whose report and target are computed as the same
 #' double, which can happen where their exact values differ by far more than
 #' the rounding of a double: its squared difference is zero. For example,

@@ -1,7 +1,8 @@
 # irtse
 
 **Status: unreleased.** The interface may still change before a first release.
-The package is not on CRAN or any other repository.
+The package is not on CRAN; the development version is on GitHub (see
+Installation).
 
 `irtse` compares two standard errors of an IRT ability estimate for dichotomous
 logistic models, `P_j(theta) = 1 / (1 + exp(-a_j (theta - b_j)))`, with one or
@@ -176,7 +177,8 @@ remain subject to the following numerical limits.
   estimating equations, estimates, the law at `theta` and at each estimate,
   and every report and rule coefficient at an estimate. The `se_info`, `delta2`
   and `delta3` fields of `se_select()` still use the supplied discriminations.
-  Identified totals form one atom and can give an exactly zero bootstrap SE.
+  Identified totals form one atom or, on a lattice wider than 1e6, have the same
+  estimate; they can give an exactly zero bootstrap SE.
 - The WLE equation can have several roots. The package counts roots on a grid
   together with the extrema of the function that the grid reveals, and stops
   with an error naming T when the count is not one. The count is certified
@@ -232,13 +234,15 @@ on all responses (the proofs have not been published):
    coefficient Delta_2, choosing by the sign of Delta_2 at the estimate gives a
    scaled risk within an exponentially small amount of the smaller of the two
    fixed scaled risks.
-2. Any rule that switches between the two standard errors on the estimate has,
-   near the abilities where it switches, a scaled risk equal to the smaller
-   fixed risk plus or minus a term of order J^(-3/2). The sign of that term is
-   the sign of c G' Delta_2' at the switch point and cannot be chosen by the
-   user. Always reporting one standard error costs at most |D_J|, of order
-   J^(-2). A margin moves the switch to the edge of the margin band; it does not
-   remove the term.
+2. On a compact set of abilities the scaled risk of any rule that chooses between
+   the two standard errors from the responses differs from the smaller fixed
+   scaled risk by at most a term of order J^(-3/2). Near an ability where this
+   rule switches, such a term does occur in general. Its sign depends on the
+   design, the ability and the direction of the switch, and cannot be chosen by
+   the user. Always reporting one standard error costs at most |D_J|, of order
+   J^(-2). A margin does not remove the term: the rule then switches at an edge of
+   the margin band or at a zero of Delta_3 inside the band, not at the zero of
+   Delta_2.
 3. Example for the MLE: a 2P design with half the items (a, b) = (1, -1/2) and
    half (2, 1), at ability 0.01805334808, near a zero of Delta_2. Choosing by the
    sign of Delta_2 is worse than both fixed standard errors, by 18.1%, 16.9%,

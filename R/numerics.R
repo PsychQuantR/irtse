@@ -16,6 +16,10 @@ exp_value <- function(log_abs, sign = 1, what = "value") {
 }
 
 log_add <- function(x, y) {
+  # exp() can give one number another last bit than the same number in a longer
+  # vector. A single sum is therefore formed twice, so that a probability does not
+  # depend on how many are added together.
+  if (length(x) == 1L) return(log_add(c(x, x), c(y, y))[[1L]])
   difference <- x - y
   largest <- x
   below <- which(difference < 0)

@@ -37,12 +37,15 @@
 #'   \item On a compact set of abilities containing no zero of Delta_2,
 #'   choosing by its sign at the estimate gives a scaled risk within an
 #'   exponentially small amount of the smaller of the two fixed scaled risks.
-#'   \item Near a switch, any rule switching between the two SEs at the estimate
-#'   has the smaller fixed scaled risk plus or minus a term of order `J^(-3/2)`.
-#'   Its sign is the sign of c G' Delta_2' at the switch and cannot be chosen by
-#'   the user. Always reporting one SE costs at most |D_J|, of order `J^(-2)`.
-#'   A margin moves the switch to the margin band's edge and does not remove
-#'   this term.
+#'   \item On a compact set of abilities the scaled risk of any rule that chooses
+#'   between the two SEs from the responses differs from the smaller fixed scaled
+#'   risk by at most a term of order `J^(-3/2)`. Near an ability where this rule
+#'   switches, such a term does occur in general. Its sign depends on the design,
+#'   the ability and the direction of the switch, and cannot be chosen by the
+#'   user. Always reporting one SE costs at most |D_J|, of order `J^(-2)`. A
+#'   margin does not remove the term: the rule then switches at an edge of the
+#'   margin band or at a zero of Delta_3 inside the band, not at the zero of
+#'   Delta_2.
 #'   \item For the MLE and a 2P design with half the items (a, b) = (1, -1/2) and
 #'   half (2, 1), at ability 0.01805334808 near a zero of Delta_2, sign selection
 #'   exceeds both fixed scaled risks by 18.1%, 16.9%, 9.1% and 4.6% of
