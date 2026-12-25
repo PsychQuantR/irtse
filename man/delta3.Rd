@@ -16,8 +16,8 @@ delta3(a, b, theta, estimator)
 \item{estimator}{Required: exactly \code{"MLE"} or \code{"WLE"}.}
 }
 \value{
-The numeric coefficient Delta_3 for the MLE. For the WLE,
-\code{NA_real_} and a message stating that the coefficient is unavailable.
+The numeric coefficient Delta_3, based on design averages. The MLE and
+the WLE have different closed forms.
 A single item is valid; no response enumeration is needed.
 }
 \description{
@@ -150,4 +150,5 @@ their values at the computed logits are about -1.3e-17 and 2.3e-17.
 
 \examples{
 delta3(1, 0, 0, "MLE")
+delta3(1, 0, 0, "WLE")
 }

@@ -574,6 +574,18 @@ test_that("Risk evaluates both MLE coefficients even outside the margin", {
                          "MLE", margin = 0), "representable", fixed = TRUE)
 })
 
+# Requirement: Numerical range; Exact scaled risk of the selection rule
+test_that("The WLE also needs both coefficients outside the margin", {
+  # At ability 200, k2 is exp(-200): Delta_2 is of order exp(600) and Delta_3 of
+  # order exp(800), which is above the largest double.
+  expect_true(is.finite(delta2(1, 0, 200, "WLE")))
+  for (call in list(function() delta3(1, 0, 200, "WLE"),
+                    function() se_select(1, 0, 200, "WLE", margin = 0),
+                    function() se_diagnostic(1, 0, 200, "WLE"))) {
+    expect_error(call(), "Delta_3 is not representable", fixed = TRUE)
+  }
+})
+
 # Requirement: Numerical range
 # spec-example: irtse-standard-errors / small logits
 test_that("Small logits keep their odd cumulants", {
@@ -646,7 +658,7 @@ test_that("Selection scope requires a compact set with no zero", {
 # Requirement: Package metadata and documentation
 test_that("Suggests declares the required testthat version", {
   suggests <- gsub("\\s+", " ", utils::packageDescription("irtse")$Suggests)
-  expect_match(suggests, "testthat (>= 3.0.0)", fixed = TRUE)
+  expect_match(suggests, "testthat (>= 3.2.0)", fixed = TRUE)
 })
 
 # Requirement: Package metadata and documentation
@@ -746,9 +758,20 @@ test_that("Three WLE roots closer together than the grid are counted", {
 
 # Requirement: Exact scaled risk of the selection rule; Numerical range
 test_that("An underflowed no-choice atom still makes selection risk undefined", {
+  # Both coefficients are made 0 at the central atom, whose estimate is the
+  # difficulty and whose probability at ability 800 is about exp(-799.3).
+  original <- irtse:::rule_coefficients
+  testthat::local_mocked_bindings(rule_coefficients = function(a, eta, estimator) {
+    if (all(abs(eta) < 1e-8)) list(delta2 = 0, delta3 = 0) else {
+      original(a, eta, estimator)
+    }
+  }, .package = "irtse")
   r <- risk_diff(rep(1, 2), rep(0, 2), 800, "WLE", margin = 0)
   expect_true(is.na(r$smse_select))
   expect_identical(r$p_select[["none"]], 0)
+  r <- risk_diff(rep(1, 2), rep(0, 2), 0, "WLE", margin = 0)
+  expect_true(is.na(r$smse_select))
+  expect_lt(abs(r$p_select[["none"]] - 0.5), 1e-12)
 })
 
 # Requirement: Estimators on the sufficient statistic

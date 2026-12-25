@@ -16,8 +16,8 @@ se_diagnostic(a, b, theta, estimator)
 \item{estimator}{Required: exactly \code{"MLE"} or \code{"WLE"}.}
 }
 \value{
-A list, in order: \code{delta2}; \code{delta3} (\code{NA_real_} for the WLE,
-without a message); \code{sign_delta2} (a double -1, 0 or 1); \code{se_info}
+A list, in order: \code{delta2}; \code{delta3};
+\code{sign_delta2} (a double -1, 0 or 1); \code{se_info}
 (the actual information SE); \code{nearest_zero}; and \code{zero_distance_se}
 (the distance from \code{theta} to that zero in information SE units).
 The last two elements are \code{NA_real_} when no zero is located.

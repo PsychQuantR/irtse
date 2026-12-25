@@ -40,27 +40,27 @@ ratio_factors <- function(r, estimator, zero_if_unresolved = FALSE) {
 #' @param b Finite numeric difficulties, of the same length as `a`.
 #' @param theta Single finite ability, or ability estimate.
 #' @param estimator Required: exactly `"MLE"` or `"WLE"`.
-#' @return The numeric coefficient Delta_3 for the MLE. For the WLE,
-#'   `NA_real_` and a message stating that the coefficient is unavailable.
+#' @return The numeric coefficient Delta_3, based on design averages. The MLE and
+#'   the WLE have different closed forms.
 #'   A single item is valid; no response enumeration is needed.
 #' @template numerical-accuracy
 #' @export
 #' @examples
 #' delta3(1, 0, 0, "MLE")
+#' delta3(1, 0, 0, "WLE")
 delta3 <- function(a, b, theta, estimator) {
   validate_design(a, b, theta)
   validate_estimator(estimator)
-  if (estimator == "WLE") {
-    message("No third-order coefficient is available for the WLE.")
-    return(NA_real_)
-  }
-  delta3_from_ratios(design_ratios(a, a * (theta - b)))
+  delta3_from_ratios(design_ratios(a, a * (theta - b)), estimator)
 }
 
-delta3_from_ratios <- function(design) {
-  polynomial <- delta3_polynomial(design$ratios)
+# Delta_3 is -R3 / (768 k2^10) for the MLE and N3 / (768 k2^10) for the WLE, with
+# the polynomials R3 and N3 of delta3_polynomial().
+delta3_from_ratios <- function(design, estimator) {
+  polynomial <- delta3_polynomial(design$ratios, estimator)
+  orientation <- if (estimator == "MLE") -1 else 1
   exp_value(polynomial[["log_abs"]] - log(768) + 6 * design$log_scale -
-              4 * design$log_k2, -polynomial[["sign"]], "Delta_3")
+              4 * design$log_k2, orientation * polynomial[["sign"]], "Delta_3")
 }
 
 polynomial_log <- function(r, powers, coefficients, zero_if_unresolved = FALSE) {
@@ -81,7 +81,16 @@ delta2_polynomial <- function(r, estimator) {
   polynomial_log(r, powers, c(-35, 30, -4))
 }
 
-delta3_polynomial <- function(r) {
+delta3_polynomial <- function(r, estimator) {
+  if (estimator == "WLE") {
+    # The WLE polynomial has no k5^2 term.
+    powers <- rbind(c(1, 0, 0, 0, 1), c(0, 1, 0, 1, 0),
+                    c(2, 0, 0, 1, 0), c(1, 1, 1, 0, 0), c(0, 3, 0, 0, 0),
+                    c(3, 0, 1, 0, 0), c(2, 2, 0, 0, 0), c(4, 1, 0, 0, 0),
+                    c(6, 0, 0, 0, 0))
+    return(polynomial_log(r, powers, c(96, 48, -752, -368, 160, 576, -4260,
+                                       18840, -16407)))
+  }
   powers <- rbind(c(1, 0, 0, 0, 1), c(0, 1, 0, 1, 0), c(0, 0, 2, 0, 0),
                   c(2, 0, 0, 1, 0), c(1, 1, 1, 0, 0), c(0, 3, 0, 0, 0),
                   c(3, 0, 1, 0, 0), c(2, 2, 0, 0, 0), c(4, 1, 0, 0, 0),

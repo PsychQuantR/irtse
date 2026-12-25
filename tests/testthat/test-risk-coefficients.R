@@ -148,11 +148,49 @@ test_that("Scaling of Delta_3 under a common discrimination", {
 })
 
 # Requirement: Third-order coefficient
-test_that("No third-order coefficient for the WLE", {
-  expect_message(
-    coefficient <- delta3(a = 1, b = 0, theta = 0, estimator = "WLE"),
-    "WLE"
+# spec-example: irtse-risk-coefficients / Delta_3 table for the WLE
+test_that("Exact values of Delta_3 for the WLE", {
+  # Every design average k3 to k7 and every term of the polynomial enters at
+  # least one row; the last three rows have unequal discriminations.
+  cases <- list(
+    list(a = 1, b = 0, expected = -44/3),
+    list(a = 1, b = log(4), expected = -201987875/196608),
+    list(a = c(1, 1), b = c(-log(5), log(5)), expected = -13284/625),
+    list(a = c(1, 1, 1), b = c(-log(4), -log(4), log(4)),
+         expected = 2923575/65536),
+    list(a = c(1, 2), b = c(0, 0), expected = -738752/46875),
+    list(a = c(1, 2), b = c(log(3/2), log(9) / 2),
+         expected = -6835759084/31640625),
+    list(a = c(1, 7/5), b = c(0, 0),
+         expected = -3969999886700/284795631399)
   )
-  expect_true(is.na(coefficient))
-  expect_type(coefficient, "double")
+
+  for (case in cases) {
+    expect_silent(coefficient <- delta3(
+      a = case$a, b = case$b, theta = 0, estimator = "WLE"
+    ))
+    expect_type(coefficient, "double")
+    expect_equal(coefficient, case$expected, tolerance = 1e-10)
+  }
+})
+
+# Requirement: Third-order coefficient
+test_that("Delta_3 of the WLE is negative for identical Rasch items", {
+  # With u = P Q, Delta_3 = (3840 u^3 - 19296 u^2 + 12676 u - 2067) / (768 u^4).
+  for (P in c(1e-3, 0.01, 0.05, 0.2, 0.35, 0.5, 0.7, 0.99)) {
+    u <- P * (1 - P)
+    expected <- (3840 * u^3 - 19296 * u^2 + 12676 * u - 2067) / (768 * u^4)
+    observed <- delta3(rep(1, 3), rep(0, 3), qlogis(P), "WLE")
+    expect_lt(observed, 0)
+    expect_equal(observed, expected, tolerance = 1e-10)
+  }
+})
+
+# Requirement: Third-order coefficient
+test_that("Scaling of Delta_3 of the WLE under a common discrimination", {
+  expect_equal(
+    delta3(rep(2, 3), c(-0.4, 0.1, 0.9), 0.3, "WLE"),
+    delta3(rep(1, 3), 2 * c(-0.4, 0.1, 0.9), 0.6, "WLE") / 4,
+    tolerance = 1e-10
+  )
 })

@@ -7,8 +7,8 @@
 #' @param b Finite numeric difficulties, of the same length as `a`.
 #' @param theta Single finite ability estimate.
 #' @param estimator Required: exactly `"MLE"` or `"WLE"`.
-#' @return A list, in order: `delta2`; `delta3` (`NA_real_` for the WLE,
-#'   without a message); `sign_delta2` (a double -1, 0 or 1); `se_info`
+#' @return A list, in order: `delta2`; `delta3`;
+#'   `sign_delta2` (a double -1, 0 or 1); `se_info`
 #'   (the actual information SE); `nearest_zero`; and `zero_distance_se`
 #'   (the distance from `theta` to that zero in information SE units).
 #'   The last two elements are `NA_real_` when no zero is located.
@@ -34,7 +34,7 @@ se_diagnostic <- function(a, b, theta, estimator) {
   validate_design(a, b, theta)
   validate_estimator(estimator)
   d2 <- delta2(a, b, theta, estimator)
-  d3 <- if (estimator == "MLE") delta3(a, b, theta, estimator) else NA_real_
+  d3 <- delta3(a, b, theta, estimator)
   info <- se_info(a, b, theta)
   nearest <- nearest_coefficient_zero(a, a * (theta - b), estimator, info)
   zero <- if (is.na(nearest)) NA_real_ else finite_value(theta + nearest, "nearest zero")

@@ -36,8 +36,7 @@ diagnostic built on them.
   difference of the two scaled mean squared errors (the `J^(-1)` coefficient is
   zero). They describe long tests whose design averages do not change with J
   (identical items, or a fixed block of items repeated). The MLE and the WLE
-  have different Delta_2; no Delta_3 is available for the WLE (`delta3()`
-  returns `NA` with a message).
+  have different closed forms of both coefficients.
 
 ## Numerical accuracy and limits
 
@@ -199,6 +198,7 @@ se_boot(a, b, theta = 0, estimator = "MLE")  # 0.8566
 design_cumulants(a, b, theta = 0)            # k2 ... k7
 delta2(a, b, theta = qlogis(3/10), estimator = "MLE")  # -48800/3087
 delta3(a, b, theta = 0, estimator = "MLE")             # -121/3
+delta3(a, b, theta = 0, estimator = "WLE")             # -44/3
 
 # Exact scaled risks at a test length and true ability
 r <- risk_diff(a, b, theta = 0, estimator = "MLE")
@@ -217,15 +217,15 @@ se_diagnostic(rep(c(1, 2), 25), rep(c(-1/2, 1), 25), theta = 0.03,
 ## The selection rule is provisional
 
 > `se_select()` chooses between the two standard errors from the sign of
-> Delta_2 at the estimate (and of Delta_3 for the MLE within `margin`). It is
+> Delta_2 at the estimate (and of Delta_3 within `margin`). It is
 > not a recommendation, its form is provisional, and `margin` has no
 > theoretical default. The author has not yet decided how the selection rule
 > will be presented, and whether a switching rule will be used at all.
 > `risk_diff(..., margin = )` returns the exact scaled risk of the rule
 > itself, so its behaviour can be checked for a given design.
 
-What is known, for logistic designs and the MLE on truncated responses (the
-WLE part of the underlying mathematical note has not been refereed):
+What is known, for logistic designs, the MLE on truncated responses and the WLE
+on all responses (the proofs have not been published):
 
 1. On a compact set of abilities that contains no zero of the second-order
    coefficient Delta_2, choosing by the sign of Delta_2 at the estimate gives a
@@ -238,8 +238,8 @@ WLE part of the underlying mathematical note has not been refereed):
    user. Always reporting one standard error costs at most |D_J|, of order
    J^(-2). A margin moves the switch to the edge of the margin band; it does not
    remove the term.
-3. Example: a 2P design with half the items (a, b) = (1, -1/2) and half
-   (2, 1), at ability 0.01805334808, near a zero of Delta_2. Choosing by the
+3. Example for the MLE: a 2P design with half the items (a, b) = (1, -1/2) and
+   half (2, 1), at ability 0.01805334808, near a zero of Delta_2. Choosing by the
    sign of Delta_2 is worse than both fixed standard errors, by 18.1%, 16.9%,
    9.1% and 4.6% of the smaller fixed scaled risk at J = 50, 100, 400 and 1600.
    At J = 50, `risk_diff(..., margin = 0)` gives 0.0382 (information),
