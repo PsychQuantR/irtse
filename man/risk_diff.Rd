@@ -40,17 +40,20 @@ per design and reused. The difference is accumulated in factored form to
 reduce cancellation. Unlike \code{\link[=se_info]{se_info()}}, \code{\link[=se_boot]{se_boot()}} and \code{\link[=se_select]{se_select()}},
 this function uses scaled reports, multiplied by \code{sqrt(J)}.
 
-Exact enumeration stops above 2000 atoms or lattice width 1e6. The package
-stops instead of approximating. Missing or non-unique roots cause an error
-naming T. The optional rule is provisional; see \code{\link[=se_select]{se_select()}} for its scope.
+Exact enumeration stops above 2000 atoms. A commensurable design whose lattice
+is wider than 1e6 is enumerated by response patterns when these are at most
+2000, and stops otherwise. The package stops instead of approximating.
+Missing or non-unique roots cause an error naming T. The optional rule is
+provisional; see \code{\link[=se_select]{se_select()}} for its scope.
 
-Running times measured on 2026-11-18 on an Apple M4 Mac mini (10 cores) with
-R 4.6.2, one call per R process, with the one-minute load average below 4
-before and after each call: 127 s at the limit, for 2001 equal
-discriminations (2000 atoms for the MLE), where the lattice width equals the
-number of items. This call uses the MLE. With the WLE, or with a wide
-lattice, a design with as many atoms can take much longer; no such call was
-timed.
+Running times measured on 2026-12-25 on a virtual machine with 4 cores of an
+Intel Xeon at 2.10 GHz (R 4.6.2, x86_64 Linux), one call per R process, with
+the one-minute load average below 4 before and after each call: 262 s for the
+MLE at the limit, for 2001 equal discriminations (2000 atoms), and 11 s for
+the WLE and 500 equal discriminations (501 atoms). All difficulties and the
+ability are 0 in these calls, and the lattice width equals the number of
+items. With a wide lattice a design with as many atoms can take much longer;
+no such call was timed.
 
 WLE roots are counted on a grid and at function extrema located by derivative
 sign changes and searches at sampled local extrema of the derivative.
@@ -118,8 +121,9 @@ the supplied doubles are distinct. The identified design is used throughout
 the law-based functions: totals, estimating equations, estimates, the law at
 \code{theta} and at each estimate, and every report and rule coefficient at an
 estimate. The \code{se_info}, \code{delta2} and \code{delta3} fields of \code{se_select()} still use
-the supplied discriminations. Identified totals form one atom and can give
-an exactly zero bootstrap SE; this is the second exception.
+the supplied discriminations. Identified totals form one atom or, on a lattice
+wider than 1e6, have the same estimate; they can give an exactly zero
+bootstrap SE. This is the second exception.
 The third is a risk term whose report and target are computed as the same
 double, which can happen where their exact values differ by far more than
 the rounding of a double: its squared difference is zero. For example,
@@ -159,7 +163,7 @@ a relative 9.9e-15 and the call returned 1.7976931348622732e308. In general
 the package does not claim that the outcome agrees with the side of either
 limit on which the exact risk lies. The outcomes stated for the calls at the
 abilities \code{-0.72 + 5e-9}, \code{-r + 2^-52} and \code{-r + 2^-49} and for the call
-with \code{B} were measured with R 4.6.1 on aarch64 macOS and can differ on
+with \code{B} were measured with R 4.6.1 and 4.6.2 on aarch64 macOS and can differ on
 another platform.
 For \code{diff}, cancellation multiplies the errors of its terms by its condition
 number (the sum of the absolute terms divided by the absolute sum). Nothing
@@ -176,7 +180,7 @@ field name.
 The fifth exception is a design average whose item terms are all computed as
 0: the term of an item is formed from its cumulant polynomial (\verb{1 - 6u} for
 \code{k4}, \verb{1 - 12u} for \code{k5}, and so on), and that polynomial can be computed as
-exactly 0 where its value is not. With R 4.6.1 on aarch64 macOS,
+exactly 0 where its value is not. With R 4.6.1 and 4.6.2 on aarch64 macOS,
 \code{design_cumulants(1, 0, acosh(2))} returns \code{k4} = 0 and
 \code{design_cumulants(1, 0, 2.2924316695611773)} returns \code{k5} = 0, although
 their values at the computed logits are about -1.3e-17 and 2.3e-17.

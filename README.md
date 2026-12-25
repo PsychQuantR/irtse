@@ -1,7 +1,8 @@
 # irtse
 
 **Status: unreleased.** The interface may still change before a first release.
-The package is not on CRAN or any other repository.
+The package is not on CRAN; the development version is on GitHub (see
+Installation).
 
 `irtse` compares two standard errors of an IRT ability estimate for dichotomous
 logistic models, `P_j(theta) = 1 / (1 + exp(-a_j (theta - b_j)))`, with one or
@@ -23,12 +24,13 @@ diagnostic built on them.
 - **Exact computations** (no Monte Carlo, no approximation): `se_boot()` and
   `risk_diff()`. They enumerate the law of the sufficient statistic
   `T = sum(a * X)`: on a lattice when the discriminations are equal or are
-  integer multiples of a common unit, and pattern by pattern otherwise. Item
+  integer multiples of a common unit, and pattern by pattern otherwise or when
+  that lattice is wider than 1e6. Item
   probabilities are computed on the log scale with `plogis(..., log.p = TRUE)`, so
   the law stays accurate at extreme abilities. `se_boot()` stops with an
-  error above 100000 atoms, `risk_diff()` above 2000 atoms, and either above a
-  lattice width of 1e6; the error states which limit and why. The package never
-  falls back to an approximation.
+  error above 100000 atoms and `risk_diff()` above 2000; for a lattice wider
+  than 1e6 the response patterns are the atoms. The error states which limit
+  and why. The package never falls back to an approximation.
 - **Closed forms**: `se_info()` (the information-based standard error) and
   `design_cumulants()`.
 - **Asymptotic coefficients**: `delta2()` and `delta3()` are the coefficients
@@ -36,8 +38,7 @@ diagnostic built on them.
   difference of the two scaled mean squared errors (the `J^(-1)` coefficient is
   zero). They describe long tests whose design averages do not change with J
   (identical items, or a fixed block of items repeated). The MLE and the WLE
-  have different Delta_2; no Delta_3 is available for the WLE (`delta3()`
-  returns `NA` with a message).
+  have different closed forms of both coefficients.
 
 ## Numerical accuracy and limits
 
@@ -143,7 +144,7 @@ remain subject to the following numerical limits.
   that the outcome agrees with the side of either limit on which the exact risk
   lies. The outcomes stated for the calls at the abilities `-0.72 + 5e-9`,
   `-r + 2^-52` and `-r + 2^-49` and for the call with `B` were measured with
-  R 4.6.1 on aarch64 macOS and can differ on another platform.
+  R 4.6.1 and 4.6.2 on aarch64 macOS and can differ on another platform.
   For `diff`, cancellation multiplies the errors of its terms by its condition
   number (the sum of the absolute terms divided by the absolute sum). Nothing
   said above about the limits of the double range or about subnormal values
@@ -164,7 +165,7 @@ remain subject to the following numerical limits.
   In the fifth case, the term of an item is formed from its cumulant
   polynomial (`1 - 6u` for `k4`, `1 - 12u` for `k5`, and so on), and that
   polynomial can be computed as exactly 0 where its value is not. With R 4.6.1
-  on aarch64 macOS, `design_cumulants(1, 0, acosh(2))` returns `k4` = 0 and
+  and 4.6.2 on aarch64 macOS, `design_cumulants(1, 0, acosh(2))` returns `k4` = 0 and
   `design_cumulants(1, 0, 2.2924316695611773)` returns `k5` = 0, although their
   values at the computed logits are about -1.3e-17 and 2.3e-17.
 - Discriminations are identified with a commensurable design when multiplying
@@ -176,7 +177,8 @@ remain subject to the following numerical limits.
   estimating equations, estimates, the law at `theta` and at each estimate,
   and every report and rule coefficient at an estimate. The `se_info`, `delta2`
   and `delta3` fields of `se_select()` still use the supplied discriminations.
-  Identified totals form one atom and can give an exactly zero bootstrap SE.
+  Identified totals form one atom or, on a lattice wider than 1e6, have the same
+  estimate; they can give an exactly zero bootstrap SE.
 - The WLE equation can have several roots. The package counts roots on a grid
   together with the extrema of the function that the grid reveals, and stops
   with an error naming T when the count is not one. The count is certified
@@ -199,6 +201,7 @@ se_boot(a, b, theta = 0, estimator = "MLE")  # 0.8566
 design_cumulants(a, b, theta = 0)            # k2 ... k7
 delta2(a, b, theta = qlogis(3/10), estimator = "MLE")  # -48800/3087
 delta3(a, b, theta = 0, estimator = "MLE")             # -121/3
+delta3(a, b, theta = 0, estimator = "WLE")             # -44/3
 
 # Exact scaled risks at a test length and true ability
 r <- risk_diff(a, b, theta = 0, estimator = "MLE")
@@ -217,29 +220,32 @@ se_diagnostic(rep(c(1, 2), 25), rep(c(-1/2, 1), 25), theta = 0.03,
 ## The selection rule is provisional
 
 > `se_select()` chooses between the two standard errors from the sign of
-> Delta_2 at the estimate (and of Delta_3 for the MLE within `margin`). It is
+> Delta_2 at the estimate (and of Delta_3 within `margin`). It is
 > not a recommendation, its form is provisional, and `margin` has no
 > theoretical default. The author has not yet decided how the selection rule
 > will be presented, and whether a switching rule will be used at all.
 > `risk_diff(..., margin = )` returns the exact scaled risk of the rule
 > itself, so its behaviour can be checked for a given design.
 
-What is known, for logistic designs and the MLE on truncated responses (the
-WLE part of the underlying mathematical note has not been refereed):
+What is known, for logistic designs, the MLE on truncated responses and the WLE
+on all responses (the proofs have not been published):
 
 1. On a compact set of abilities that contains no zero of the second-order
    coefficient Delta_2, choosing by the sign of Delta_2 at the estimate gives a
    scaled risk within an exponentially small amount of the smaller of the two
    fixed scaled risks.
-2. Any rule that switches between the two standard errors on the estimate has,
-   near the abilities where it switches, a scaled risk equal to the smaller
-   fixed risk plus or minus a term of order J^(-3/2). The sign of that term is
-   the sign of c G' Delta_2' at the switch point and cannot be chosen by the
-   user. Always reporting one standard error costs at most |D_J|, of order
-   J^(-2). A margin moves the switch to the edge of the margin band; it does not
-   remove the term.
-3. Example: a 2P design with half the items (a, b) = (1, -1/2) and half
-   (2, 1), at ability 0.01805334808, near a zero of Delta_2. Choosing by the
+2. On a compact set of abilities the scaled risk of any rule that chooses between
+   the two standard errors from the responses differs from the smaller fixed
+   scaled risk by at most a term of order J^(-3/2). Near an ability where this
+   rule switches, such a term does occur in general. Its sign depends on the
+   design, the ability and the direction of the switch, and cannot be chosen by
+   the user. Always reporting one standard error costs at most |D_J|, of order
+   J^(-2). A margin does not remove the term: the rule then switches at an edge of
+   the margin band or at a zero of Delta_3 inside the band, not at the zero of
+   Delta_2. For these switches the statement rests on the same expansion and on
+   exact computations; the proof was written for a switch at a zero of Delta_2.
+3. Example for the MLE: a 2P design with half the items (a, b) = (1, -1/2) and
+   half (2, 1), at ability 0.01805334808, near a zero of Delta_2. Choosing by the
    sign of Delta_2 is worse than both fixed standard errors, by 18.1%, 16.9%,
    9.1% and 4.6% of the smaller fixed scaled risk at J = 50, 100, 400 and 1600.
    At J = 50, `risk_diff(..., margin = 0)` gives 0.0382 (information),
@@ -250,7 +256,13 @@ WLE part of the underlying mathematical note has not been refereed):
 
 ## Installation
 
-Not yet published. `irtse` depends only on base R (`stats`).
+`irtse` is not on CRAN. Install the development version from GitHub:
+
+```r
+remotes::install_github("PsychQuantR/irtse")
+```
+
+It depends only on base R (`stats`).
 
 ## Tests
 

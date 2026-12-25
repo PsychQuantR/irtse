@@ -8,7 +8,9 @@ test_that("Decisions outside the margin", {
     list(a = c(1, 1, 1), b = c(-log(4), -log(4), log(4)), theta = 0,
          estimator = "MLE", expected_delta2 = 2175/512, choice = "boot"),
     list(a = rep(1, 6), b = rep(0, 6), theta = qlogis(1/5),
-         estimator = "WLE", expected_delta2 = -15075/512, choice = "info")
+         estimator = "WLE", expected_delta2 = -15075/512, choice = "info"),
+    list(a = c(1, 1, 1), b = c(-log(9), -log(9), log(9)), theta = 0,
+         estimator = "WLE", expected_delta2 = 1246400/59049, choice = "boot")
   )
 
   for (case in cases) {
@@ -40,15 +42,12 @@ test_that("Decisions outside the margin", {
       )
     )
     expect_equal(selection$delta2, case$expected_delta2, tolerance = 1e-10)
-    if (case$estimator == "MLE") {
-      expect_identical(
-        selection$delta3,
-        delta3(a = case$a, b = case$b, theta = case$theta, estimator = "MLE")
+    expect_identical(
+      selection$delta3,
+      delta3(
+        a = case$a, b = case$b, theta = case$theta, estimator = case$estimator
       )
-    } else {
-      expect_true(is.na(selection$delta3))
-      expect_type(selection$delta3, "double")
-    }
+    )
     expect_match(
       selection$reason,
       "(?i)(delta[ _-]?2|Δ[ _-]?[2₂]|second[ -]order|二階)", perl = TRUE
@@ -61,17 +60,25 @@ test_that("Decisions outside the margin", {
 test_that("Decisions inside the margin", {
   cases <- list(
     list(a = rep(1, 6), b = rep(0, 6), theta = 0, estimator = "MLE",
-         expected_delta3 = -121/3, choice = "info"),
+         margin = 1e-8, expected_delta3 = -121/3, choice = "info"),
     list(a = rep(1, 6), b = rep(c(log(5), -log(5)), 3), theta = 0,
-         estimator = "MLE", expected_delta3 = 110889/625, choice = "boot"),
+         estimator = "MLE", margin = 1e-8, expected_delta3 = 110889/625,
+         choice = "boot"),
     list(a = rep(1, 6), b = rep(0, 6), theta = 0, estimator = "WLE",
-         expected_delta3 = NA_real_, choice = "none")
+         margin = 1e-8, expected_delta3 = -44/3, choice = "info"),
+    list(a = rep(1, 6), b = rep(c(log(5), -log(5)), 3), theta = 0,
+         estimator = "WLE", margin = 1e-8, expected_delta3 = -13284/625,
+         choice = "info"),
+    # Delta_2 = -75/512 alone would choose "info".
+    list(a = c(1, 1, 1), b = c(-log(4), -log(4), log(4)), theta = 0,
+         estimator = "WLE", margin = 1, expected_delta3 = 2923575/65536,
+         choice = "boot")
   )
 
   for (case in cases) {
     selection <- se_select(
       a = case$a, b = case$b, theta = case$theta, estimator = case$estimator,
-      margin = 1e-8
+      margin = case$margin
     )
     info <- se_info(a = case$a, b = case$b, theta = case$theta)
     boot <- se_boot(
@@ -87,27 +94,18 @@ test_that("Decisions inside the margin", {
     )
     expect_identical(selection$choice, case$choice)
     expect_true(selection$within_margin)
-    if (case$estimator == "MLE") {
-      expect_equal(selection$delta3, case$expected_delta3, tolerance = 1e-10)
-      expect_identical(
-        selection$delta3,
-        delta3(a = case$a, b = case$b, theta = case$theta, estimator = "MLE")
+    expect_equal(selection$delta3, case$expected_delta3, tolerance = 1e-10)
+    expect_identical(
+      selection$delta3,
+      delta3(
+        a = case$a, b = case$b, theta = case$theta, estimator = case$estimator
       )
-      expect_identical(selection$se, if (case$choice == "info") info else boot)
-      expect_match(
-        selection$reason,
-        "(?i)(delta[ _-]?3|Δ[ _-]?[3₃]|third[ -]order|三階)", perl = TRUE
-      )
-    } else {
-      expect_true(is.na(selection$delta3))
-      expect_type(selection$delta3, "double")
-      expect_true(is.na(selection$se))
-      expect_type(selection$se, "double")
-      expect_match(
-        selection$reason,
-        "(?i)(WLE|delta[ _-]?3|Δ[ _-]?[3₃]|third[ -]order|三階)", perl = TRUE
-      )
-    }
+    )
+    expect_identical(selection$se, if (case$choice == "info") info else boot)
+    expect_match(
+      selection$reason,
+      "(?i)(delta[ _-]?3|Δ[ _-]?[3₃]|third[ -]order|三階)", perl = TRUE
+    )
     expect_identical(selection$se_info, info)
     expect_identical(selection$se_boot, boot)
     expect_identical(
@@ -121,17 +119,20 @@ test_that("Decisions inside the margin", {
 
 # Requirement: Explicit margin without a theoretical default
 # spec-example: irtse-selection-rule / explicit margin and no choice
-test_that("No choice for the WLE inside the margin and for a zero Delta_3", {
+test_that("The WLE chooses inside the margin and a zero Delta_3 makes no choice", {
+  # Delta_2 of the WLE is 0 at the central atom, whose probability is 0.3125;
+  # Delta_3 = -44/3 decides there, and Delta_2 < 0 decides elsewhere.
   r <- risk_diff(rep(1, 6), rep(0, 6), 0, "WLE", margin = 1e-8)
 
-  expect_true(is.na(r$smse_select))
+  expect_identical(r$smse_select, r$smse_info)
   expect_identical(names(r$p_select), c("info", "boot", "none"))
-  expect_lt(abs(r$p_select[["info"]] - 0.6875), 1e-12)
-  expect_lt(abs(r$p_select[["boot"]] - 0), 1e-12)
-  expect_lt(abs(r$p_select[["none"]] - 0.3125), 1e-12)
+  expect_lt(abs(r$p_select[["info"]] - 1), 1e-12)
+  expect_identical(r$p_select[["boot"]], 0)
+  expect_identical(r$p_select[["none"]], 0)
 
-  decision <- irtse:::selection_decision(0, 0, "MLE", 0)
+  decision <- irtse:::selection_decision(0, 0, 0)
   expect_identical(decision$choice, "none")
+  expect_true(decision$within_margin)
   expect_match(decision$reason, "Delta_3")
 })
 
@@ -160,14 +161,7 @@ test_that("Invalid margins", {
 # spec-example: irtse-selection-rule / explicit margin and no choice
 test_that("Documented lack of guarantees", {
   getExportedValue("irtse", "se_select")
-  rd_path <- testthat::test_path("..", "..", "man", "se_select.Rd")
-  if (file.exists(rd_path)) {
-    help_text <- paste(readLines(rd_path, warn = FALSE), collapse = "\n")
-  } else {
-    help_text <- paste(
-      as.character(tools::Rd_db("irtse")[["se_select.Rd"]]), collapse = ""
-    )
-  }
+  help_text <- paste(help_page_text("se_select"), collapse = "\n")
 
   expect_match(help_text, "provisional", fixed = TRUE)
   expect_match(help_text, "no guarantee", fixed = TRUE)
@@ -177,17 +171,10 @@ test_that("Documented lack of guarantees", {
 # spec-example: irtse-selection-rule / documented selection scope
 test_that("Help page states the scope", {
   getExportedValue("irtse", "se_diagnostic")
-  rd_path <- testthat::test_path("..", "..", "man", "se_select.Rd")
-  if (file.exists(rd_path)) {
-    help_text <- paste(readLines(rd_path, warn = FALSE), collapse = "\n")
-  } else {
-    help_text <- paste(
-      as.character(tools::Rd_db("irtse")[["se_select.Rd"]]), collapse = ""
-    )
-  }
+  help_text <- paste(help_page_text("se_select"), collapse = "\n")
 
   for (phrase in c(
-    "not a recommendation", "J^(-3/2)", "fixed test length", "not been refereed"
+    "not a recommendation", "J^(-3/2)", "fixed test length", "not been published"
   )) {
     expect_match(help_text, phrase, fixed = TRUE)
   }
@@ -197,16 +184,11 @@ test_that("Help page states the scope", {
 # Requirement: Documented scope of the selection rule
 # spec-example: irtse-selection-rule / documented selection scope
 test_that("README states the scope", {
-  readme_path <- testthat::test_path("..", "..", "README.md")
-  if (!file.exists(readme_path)) {
-    skip("README not available in installed package")
-  }
-
+  readme <- paste(source_readme(), collapse = "\n")
   getExportedValue("irtse", "se_diagnostic")
-  readme <- paste(readLines(readme_path, warn = FALSE), collapse = "\n")
 
   for (phrase in c(
-    "not a recommendation", "J^(-3/2)", "fixed test length", "not been refereed"
+    "not a recommendation", "J^(-3/2)", "fixed test length", "not been published"
   )) {
     expect_match(readme, phrase, fixed = TRUE)
   }
@@ -222,7 +204,8 @@ test_that("Diagnostic values", {
          expected_delta3 = -369968225/583443, expected_sign = -1,
          nearest_zero = 0),
     list(a = rep(1, 6), b = rep(0, 6), theta = qlogis(3/10),
-         estimator = "WLE", expected_sign = -1, nearest_zero = 0),
+         estimator = "WLE", expected_delta3 = -28702000/194481,
+         expected_sign = -1, nearest_zero = 0),
     list(a = rep(c(1, 2), 25), b = rep(c(-1/2, 1), 25), theta = 0.03,
          estimator = "MLE", nearest_zero = 0.018053348)
   )
@@ -255,10 +238,7 @@ test_that("Diagnostic values", {
     } else {
       expect_equal(diagnostic$delta2, case$expected_delta2, tolerance = 1e-10)
     }
-    if (case$estimator == "WLE") {
-      expect_true(is.na(diagnostic$delta3))
-      expect_type(diagnostic$delta3, "double")
-    } else if (is.null(case$expected_delta3)) {
+    if (is.null(case$expected_delta3)) {
       expect_identical(
         diagnostic$delta3,
         delta3(
@@ -324,10 +304,7 @@ test_that("Selection and standalone reports agree exactly on an ordinary design"
     selected <- se_select(a, b, theta, estimator, margin = 0)
     expect_identical(selected$se_info, se_info(a, b, theta))
     expect_identical(selected$delta2, delta2(a, b, theta, estimator))
-    expected_d3 <- if (estimator == "MLE") delta3(a, b, theta, estimator) else {
-      suppressMessages(delta3(a, b, theta, estimator))
-    }
-    expect_identical(selected$delta3, expected_d3)
+    expect_identical(selected$delta3, delta3(a, b, theta, estimator))
   }
 })
 

@@ -44,7 +44,10 @@ relative_to_root <- function(paths, root) {
 # a short path pattern by chance. Source files are scanned regardless of suffix.
 # The default preserves installed-package callers; source scans opt in explicitly.
 # With `root`, what belongs to version control is decided from the path below
-# that root, so that the name of a folder above the tree does not count.
+# that root, so that the name of a folder above the tree does not count: the
+# files in a folder named .git and the .git file of a submodule or linked
+# worktree at the root itself. A .git file in a folder below the root is read,
+# because R CMD build puts it into the package.
 # testthat writes tests/testthat/testthat-problems.rds and the folder
 # tests/testthat/_problems after a failing run. They hold the output of the
 # failures, which can name paths of the machine the tests ran on, and the next
@@ -56,14 +59,11 @@ relative_to_root <- function(paths, root) {
 # tests/testthat/_problems are read, including those that a package installed
 # with its tests from its source folder carries from a failing run, and
 # testthat-problems.rds is not read only because no .rds file of an installed
-# package is. When the tests of the source folder run against an installed
-# package, shipped_scan_files() reads that package with `installed = FALSE`,
-# so there both leftovers below its tests/testthat are skipped and its other
-# serialized files are read.
+# package is.
 scannable_files <- function(paths, installed = TRUE, root = NULL) {
   inside <- if (is.null(root)) paths else relative_to_root(paths, root)
   serialized <- installed & grepl("[.](rdb|rdx|rds)$", inside, ignore.case = TRUE)
-  version_control <- grepl("(^|/)[.]git(/|$)", inside)
+  version_control <- inside == ".git" | grepl("(^|/)[.]git/", inside)
   leftover <- !is.null(root) & !installed &
     grepl("^tests/testthat/(testthat-problems[.]rds$|_problems(/|$))", inside)
   paths[!serialized & !version_control & !leftover]
@@ -102,13 +102,62 @@ is_source_tree <- function(root) {
   dir.exists(file.path(root, "R")) && !file.exists(file.path(root, "Meta", "package.rds"))
 }
 
+# Whether `root` is a source tree unpacked from a package that R CMD build
+# made, which writes a Packaged field into DESCRIPTION. Such a tree lacks the
+# files that .Rbuildignore names: README.md, man-roxygen and .Rbuildignore.
+is_built_tree <- function(root) {
+  description <- file.path(root, "DESCRIPTION")
+  is_source_tree(root) && file.exists(description) &&
+    "Packaged" %in% colnames(read.dcf(description))
+}
+
+# Whether the tests run in the source folder of the package: the folder two
+# levels up is a source tree that R CMD build did not make, as opposed to an
+# installed package, also one installed with its tests, or the folder of R CMD
+# check. A document that the source folder should have is then required, not
+# skipped.
+in_source_folder <- function(root = testthat::test_path("..", "..")) {
+  is_source_tree(root) && !is_built_tree(root)
+}
+
+# The lines of README.md. Outside the source folder the test that asks for them
+# is skipped; inside it a missing file is a failure.
+source_readme <- function() {
+  if (!in_source_folder()) {
+    testthat::skip("README.md is checked only in the source folder of the package")
+  }
+  path <- testthat::test_path("..", "..", "README.md")
+  testthat::expect_true(file.exists(path))
+  readLines(path, warn = FALSE)
+}
+
+# The exported functions whose help pages carry the template of the numerical
+# limits.
+template_pages <- c("se_info", "se_boot", "design_cumulants", "delta2", "delta3",
+                    "risk_diff", "se_diagnostic", "se_select")
+
+# A help page as text: its source file in a source tree, where a missing file is
+# an error, or, elsewhere, the page of the installed package. The pieces of
+# the installed page are joined without a separator; a space between them would
+# stand between a code span and the comma, semicolon or bracket next to it.
+help_page_text <- function(name) {
+  root <- testthat::test_path("..", "..")
+  if (is_source_tree(root)) {
+    return(readLines(file.path(root, "man", paste0(name, ".Rd")), warn = FALSE))
+  }
+  paste(as.character(tools::Rd_db("irtse")[[paste0(name, ".Rd")]]), collapse = "")
+}
+
 # The files read by the scan of the shipped package: every file of the
 # installed (or loaded) package at `package_root` and, when `source_root` is a
-# source tree (is_source_tree()), the files of its R folder.
+# source tree (is_source_tree()), the files of its R folder. The two roots
+# differ when the tests of a source folder run against an installed package,
+# whose files are then selected as those of an installed package.
 shipped_scan_files <- function(package_root, source_root) {
   source_r <- file.path(source_root, "R")
   in_source <- is_source_tree(source_root)
-  paths <- scannable_files(tree_files(package_root), installed = !in_source,
+  paths <- scannable_files(tree_files(package_root),
+                           installed = !(in_source && is_source_tree(package_root)),
                            root = package_root)
   # The plain listing of the R folder has no hidden entry and nothing below a
   # folder, so there is nothing for the selection to remove from it.
@@ -124,7 +173,8 @@ source_scan_files <- function(package_root, source_root) {
     return(scannable_files(tree_files(package_root), installed = TRUE,
                            root = package_root))
   }
-  paths <- c(file.path(source_root, c("DESCRIPTION", "README.md", "NEWS.md")),
+  top <- c("DESCRIPTION", if (!is_built_tree(source_root)) "README.md", "NEWS.md")
+  paths <- c(file.path(source_root, top),
              unlist(lapply(c("R", "man", "tests"), function(dir) {
                tree_files(file.path(source_root, dir))
              }), use.names = FALSE))

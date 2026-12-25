@@ -56,8 +56,9 @@
 #' the law-based functions: totals, estimating equations, estimates, the law at
 #' `theta` and at each estimate, and every report and rule coefficient at an
 #' estimate. The `se_info`, `delta2` and `delta3` fields of `se_select()` still use
-#' the supplied discriminations. Identified totals form one atom and can give
-#' an exactly zero bootstrap SE; this is the second exception.
+#' the supplied discriminations. Identified totals form one atom or, on a lattice
+#' wider than 1e6, have the same estimate; they can give an exactly zero
+#' bootstrap SE. This is the second exception.
 #' The third is a risk term whose report and target are computed as the same
 #' double, which can happen where their exact values differ by far more than
 #' the rounding of a double: its squared difference is zero. For example,
@@ -101,7 +102,7 @@
 #' the package does not claim that the outcome agrees with the side of either
 #' limit on which the exact risk lies. The outcomes stated for the calls at the
 #' abilities `-0.72 + 5e-9`, `-r + 2^-52` and `-r + 2^-49` and for the call
-#' with `B` were measured with R 4.6.1 on aarch64 macOS and can differ on
+#' with `B` were measured with R 4.6.1 and 4.6.2 on aarch64 macOS and can differ on
 #' another platform.
 #' For `diff`, cancellation multiplies the errors of its terms by its condition
 #' number (the sum of the absolute terms divided by the absolute sum). Nothing
@@ -118,7 +119,7 @@
 #' The fifth exception is a design average whose item terms are all computed as
 #' 0: the term of an item is formed from its cumulant polynomial (`1 - 6u` for
 #' `k4`, `1 - 12u` for `k5`, and so on), and that polynomial can be computed as
-#' exactly 0 where its value is not. With R 4.6.1 on aarch64 macOS,
+#' exactly 0 where its value is not. With R 4.6.1 and 4.6.2 on aarch64 macOS,
 #' `design_cumulants(1, 0, acosh(2))` returns `k4` = 0 and
 #' `design_cumulants(1, 0, 2.2924316695611773)` returns `k5` = 0, although
 #' their values at the computed logits are about -1.3e-17 and 2.3e-17.

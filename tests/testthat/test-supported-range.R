@@ -110,25 +110,15 @@ test_that("Range validation follows a then b then theta before other arguments",
 # Requirement: Package metadata and documentation
 # spec-example: irtse-standard-errors / readme statements and range
 test_that("README states the supported range", {
-  readme_path <- testthat::test_path("..", "..", "README.md")
-  if (!file.exists(readme_path)) {
-    skip("README not available in installed package")
-  }
-  readme <- paste(readLines(readme_path, warn = FALSE), collapse = "\n")
+  readme <- paste(source_readme(), collapse = "\n")
   expect_match(readme, "1e-3", fixed = TRUE)
   expect_match(readme, "1e3", fixed = TRUE)
 })
 
 # Requirement: Package metadata and documentation
 test_that("All eight help pages state the supported range and its scope", {
-  for (name in c("se_info", "se_boot", "design_cumulants", "delta2", "delta3",
-                 "risk_diff", "se_diagnostic", "se_select")) {
-    rd_name <- paste0(name, ".Rd")
-    rd_path <- testthat::test_path("..", "..", "man", rd_name)
-    rd <- if (file.exists(rd_path)) readLines(rd_path, warn = FALSE) else {
-      as.character(tools::Rd_db("irtse")[[rd_name]])
-    }
-    help_text <- gsub("\\s+", " ", paste(rd, collapse = " "))
+  for (name in template_pages) {
+    help_text <- gsub("\\s+", " ", paste(help_page_text(name), collapse = " "))
     for (phrase in c("1e-3 <= a_j <= 1e3", "abs(b_j) <= 1e3",
                      "abs(theta) <= 1e3", "inclusive", "supplied arguments only",
                      "Estimates and internal evaluation points may lie outside")) {

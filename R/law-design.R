@@ -43,9 +43,17 @@ lattice_weights <- function(a) {
   NULL
 }
 
+# The attainable totals: the sums of subsets of the weights. The m items of one
+# weight w add a multiple 0 to m of it; the multiples 1, 2, 4, ... of w with a
+# last one that completes m reach the same totals in about log2(m) steps.
 reachable_points <- function(weights) {
+  steps <- unlist(lapply(unique(weights), function(w) {
+    m <- sum(weights == w)
+    parts <- 2^seq.int(0, length.out = floor(log2(m)))
+    w * c(parts, m - sum(parts))
+  }))
   reachable <- TRUE
-  for (w in weights) {
+  for (w in steps) {
     old <- seq_along(reachable)
     next_reachable <- rep(FALSE, length(reachable) + w)
     next_reachable[old] <- reachable
@@ -61,11 +69,17 @@ atom_plan <- function(a, estimator, limit, caller) {
   if (is.null(lattice)) return(pattern_plan(a, truncated, limit, caller))
   width <- sum(lattice$weights)
   if (!is.finite(width) || width > 1e6) {
+    # A short test on a wide lattice: the patterns of the identified design.
+    if (2^length(a) - 2 * truncated <= limit) {
+      return(pattern_plan(a, truncated, limit, caller, lattice))
+    }
     enumeration_error(paste0(
       "the lattice width is ",
       format(width, scientific = FALSE, big.mark = ""),
       ", above the limit 1e6 (largest lattice weight ",
-      format(max(lattice$weights), scientific = FALSE, big.mark = ""), ")"
+      format(max(lattice$weights), scientific = FALSE, big.mark = ""),
+      "), and the response patterns are more than the ", caller, " limit of ",
+      format(limit, scientific = FALSE, big.mark = "")
     ))
   }
   check_atom_bound(length(lattice$weights), truncated, limit, caller)
@@ -77,13 +91,20 @@ atom_plan <- function(a, estimator, limit, caller) {
        weights = lattice$weights, truncated = truncated)
 }
 
-pattern_plan <- function(a, truncated, limit, caller) {
+# One atom for every response pattern. With a `lattice`, the totals are its
+# integer totals times its step, so that patterns with equal totals of the
+# identified design have the same double as total and the same estimate.
+pattern_plan <- function(a, truncated, limit, caller, lattice = NULL) {
   count <- 2^length(a)
   check_atom_count(count - 2 * truncated, limit, caller)
   ids <- if (truncated) seq_len(count - 2L) else 0:(count - 1L)
   patterns <- vapply(seq_along(a), function(j) {
     (ids %/% 2^(j - 1L)) %% 2 == 1
   }, logical(length(ids)))
-  list(type = "patterns", T = as.vector(patterns %*% a),
-       a = a, patterns = patterns, truncated = truncated)
+  T <- if (is.null(lattice)) as.vector(patterns %*% a) else {
+    as.vector(patterns %*% lattice$weights) * lattice$step
+  }
+  list(type = "patterns", T = T,
+       a = if (is.null(lattice)) a else lattice$weights * lattice$step,
+       patterns = patterns, truncated = truncated)
 }

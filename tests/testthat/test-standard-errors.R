@@ -151,18 +151,22 @@ test_that("Lattice limits", {
     })
   }
 
-  check_error_message(expect_error(
-    se_boot(c(1, 999999/1000), c(0, 0), 0, "MLE"),
-    "lattice width", fixed = TRUE
-  ))
-  check_error_message(expect_error(
-    se_boot(c(1, 999999/1000), c(0, 0), 0, "MLE"),
-    "1000999", fixed = TRUE
-  ))
-  check_error_message(expect_error(
-    se_boot(c(1, 999999/1000), c(0, 0), 0, "MLE"),
-    "1e6", fixed = TRUE
-  ))
+  # 17 items: weights 1000 and 999999, 131070 non-extreme response patterns.
+  for (phrase in c("lattice width", "1015999", "1e6", "response patterns",
+                   "se_boot() limit of 100000")) {
+    check_error_message(expect_error(
+      se_boot(c(rep(1, 16), 999999/1000), rep(0, 17), 0, "MLE"),
+      phrase, fixed = TRUE
+    ))
+  }
+  # 11 items: 2046 non-extreme response patterns.
+  for (phrase in c("lattice width", "1009999", "1e6", "response patterns",
+                   "risk_diff() limit of 2000")) {
+    check_error_message(expect_error(
+      risk_diff(c(rep(1, 10), 999999/1000), rep(0, 11), 0, "MLE"),
+      phrase, fixed = TRUE
+    ))
+  }
   check_error_message(expect_error(
     se_boot(rep(c(1, 997), 600), rep(0, 1200), 0, "WLE"),
     "atom", fixed = TRUE
@@ -175,6 +179,56 @@ test_that("Lattice limits", {
     se_boot(c(1, 999), c(0, 0), 0, "MLE"), 0.007603208,
     tolerance = 1e-6
   )
+})
+
+# Requirement: Limits of exact enumeration
+# spec-example: irtse-standard-errors / wide lattices with few items
+test_that("A short test on a wide lattice is enumerated by response patterns", {
+  # Every design is commensurable with a lattice wider than 1e6.
+  for (a in list(c(1, 999999/1000), c(0.001, 1000), c(1, 1.5, 999.999))) {
+    expect_gt(sum(irtse:::lattice_weights(a)$weights), 1e6)
+    expect_identical(irtse:::atom_plan(a, "MLE", 2000, "risk_diff()")$type, "patterns")
+  }
+  # Values from an independent enumeration in arithmetic with 60 digits or more.
+  expect_equal(se_boot(c(1, 999999/1000), c(0, 0), 0, "MLE"),
+               0.0075966159361032942, tolerance = 1e-10)
+  expect_equal(se_boot(c(0.001, 1000), c(0, 0), 0, "MLE"),
+               0.014508649984221788, tolerance = 1e-10)
+  r <- risk_diff(c(0.001, 1000), c(0, 0), 0, "MLE")
+  expect_equal(r$h_true, 0.020518329579410644, tolerance = 1e-10)
+  expect_equal(r$smse_info, 3.9183189641619801, tolerance = 1e-10)
+  expect_equal(r$smse_boot, 0.00041981190504267506, tolerance = 1e-10)
+  b <- c(-0.5, 0.25, 1)
+  r <- risk_diff(c(1, 1.5, 999.999), b, 0.5, "MLE")
+  expect_equal(r$h_true, 1.0072012872452164, tolerance = 1e-10)
+  expect_equal(r$smse_info, 0.94710759280660392, tolerance = 1e-10)
+  expect_equal(r$smse_boot, 0.0049373477754175281, tolerance = 1e-10)
+  # The WLE has several roots in such a design; the call reaches the search.
+  expect_error(se_boot(c(0.001, 1000), c(0, 0), 0, "WLE"), "^WLE root for T")
+})
+
+# Requirement: Limits of exact enumeration
+test_that("Patterns of a wide lattice keep the identified totals", {
+  # 0.001 + 0.002 and 0.003 give one total, although the doubles differ.
+  a <- c(0.001, 0.002, 0.003, 1000)
+  expect_gt(sum(irtse:::lattice_weights(a)$weights), 1e6)
+  plan <- irtse:::atom_plan(a, "MLE", 100000, "se_boot()")
+  expect_identical(plan$type, "patterns")
+  expect_length(plan$T, 14L)
+  expect_length(unique(plan$T), 12L)
+  # On a narrow lattice the same path agrees with the convolution.
+  a <- c(1, 2, 3, 5)
+  b <- c(-0.4, 0.3, 0.9, -1.1)
+  lattice <- irtse:::atom_plan(a, "MLE", 100000, "se_boot()")
+  expect_identical(lattice$type, "lattice")
+  patterns <- irtse:::pattern_plan(a, TRUE, 100000, "se_boot()",
+                                   irtse:::lattice_weights(a))
+  expect_identical(sort(unique(patterns$T)), lattice$T)
+  law <- function(plan) {
+    irtse:::law_sd(plan, irtse:::estimate_atoms(plan$T, plan$a, b, "MLE"),
+                   plan$a * (0.2 - b))
+  }
+  expect_equal(law(patterns), law(lattice), tolerance = 1e-12)
 })
 
 # Requirement: Limits of exact enumeration
@@ -277,10 +331,7 @@ test_that("Validation in every exported function", {
 # Requirement: Package metadata and documentation
 # spec-example: irtse-standard-errors / readme statements and range
 test_that("README statements", {
-  readme_path <- testthat::test_path("..", "..", "README.md")
-  if (!file.exists(readme_path)) {
-    skip("README not available in installed package")
-  }
+  readme <- paste(source_readme(), collapse = "\n")
 
   # The README describes a public API; require that API before checking prose.
   for (name in c(
@@ -289,7 +340,6 @@ test_that("README statements", {
   )) {
     getExportedValue("irtse", name)
   }
-  readme <- paste(readLines(readme_path, warn = FALSE), collapse = "\n")
 
   expect_match(readme, "unreleased", fixed = TRUE)
   expect_no_match(readme, "working name", fixed = TRUE)
@@ -574,6 +624,18 @@ test_that("Risk evaluates both MLE coefficients even outside the margin", {
                          "MLE", margin = 0), "representable", fixed = TRUE)
 })
 
+# Requirement: Numerical range; Exact scaled risk of the selection rule
+test_that("The WLE also needs both coefficients outside the margin", {
+  # At ability 200, k2 is exp(-200): Delta_2 is of order exp(600) and Delta_3 of
+  # order exp(800), which is above the largest double.
+  expect_true(is.finite(delta2(1, 0, 200, "WLE")))
+  for (call in list(function() delta3(1, 0, 200, "WLE"),
+                    function() se_select(1, 0, 200, "WLE", margin = 0),
+                    function() se_diagnostic(1, 0, 200, "WLE"))) {
+    expect_error(call(), "Delta_3 is not representable", fixed = TRUE)
+  }
+})
+
 # Requirement: Numerical range
 # spec-example: irtse-standard-errors / small logits
 test_that("Small logits keep their odd cumulants", {
@@ -627,26 +689,24 @@ test_that("One-item MLE errors start with the required prefix", {
 })
 
 # Requirement: Documented scope of the selection rule
+expect_compact_set_scope <- function(lines) {
+  text <- gsub("\\s+", " ", paste(lines, collapse = " "))
+  expect_match(text, "compact set", fixed = TRUE)
+  expect_match(text, "no zero", fixed = TRUE)
+}
 test_that("Selection scope requires a compact set with no zero", {
-  rd_path <- testthat::test_path("..", "..", "man", "se_select.Rd")
-  rd <- if (file.exists(rd_path)) readLines(rd_path, warn = FALSE) else {
-    as.character(tools::Rd_db("irtse")[["se_select.Rd"]])
-  }
-  readme <- testthat::test_path("..", "..", "README.md")
-  if (!file.exists(readme)) readme <- system.file("README.md", package = "irtse")
-  texts <- list(paste(as.character(rd), collapse = " "))
-  if (file.exists(readme)) texts <- c(texts, list(readLines(readme, warn = FALSE)))
-  for (text in texts) {
-    text <- gsub("\\s+", " ", paste(text, collapse = " "))
-    expect_match(text, "compact set", fixed = TRUE)
-    expect_match(text, "no zero", fixed = TRUE)
-  }
+  expect_compact_set_scope(help_page_text("se_select"))
+})
+
+# Requirement: Documented scope of the selection rule
+test_that("README requires a compact set with no zero for the selection scope", {
+  expect_compact_set_scope(source_readme())
 })
 
 # Requirement: Package metadata and documentation
 test_that("Suggests declares the required testthat version", {
   suggests <- gsub("\\s+", " ", utils::packageDescription("irtse")$Suggests)
-  expect_match(suggests, "testthat (>= 3.0.0)", fixed = TRUE)
+  expect_match(suggests, "testthat (>= 3.2.0)", fixed = TRUE)
 })
 
 # Requirement: Package metadata and documentation
@@ -677,8 +737,8 @@ test_that("Both scans report a local path planted in a package tree", {
   }
 
   # A source tree. It stands below a folder named .git, which is not part of
-  # the path of any file inside the tree. Its own .git folder and the .git
-  # file of a fixture below tests hold a local path, as version control does.
+  # the path of any file inside the tree. Its own .git folder holds a local
+  # path, as version control does.
   tree <- file.path(base, ".git", "pkg")
   put(tree, "DESCRIPTION", "Package: control")
   put(tree, "README.md", "A control tree.")
@@ -687,8 +747,6 @@ test_that("Both scans report a local path planted in a package tree", {
   put(tree, file.path("man", "f.Rd"), "\\name{f}")
   put(tree, file.path("tests", "testthat", "test-f.R"), "f()")
   put(tree, file.path(".git", "logs", "HEAD"), local_path)
-  put(tree, file.path("tests", "testthat", "fixture", ".git"),
-      paste("gitdir:", local_path))
   expect_true("DESCRIPTION" %in% basename(shipped_scan_files(tree, tree)))
   expect_true("DESCRIPTION" %in% basename(source_scan_files(tree, tree)))
   expect_identical(report(tree, tree),
@@ -697,6 +755,19 @@ test_that("Both scans report a local path planted in a package tree", {
       c("f <- function() 1", paste("# see", local_path)))
   planted <- file.path(tree, "R", "code.R")
   expect_identical(report(tree, tree), list(shipped = planted, source = planted))
+  # A .git file below the root is built into the package, so it is read.
+  put(tree, file.path("R", "code.R"), "f <- function() 1")
+  put(tree, file.path("tests", "testthat", "fixture", ".git"),
+      paste("gitdir:", local_path))
+  planted <- file.path(tree, "tests", "testthat", "fixture", ".git")
+  expect_identical(report(tree, tree), list(shipped = planted, source = planted))
+  # The .git file of a submodule or linked worktree at the root is not.
+  worktree <- file.path(base, "worktree")
+  put(worktree, "DESCRIPTION", "Package: control")
+  for (file in c("README.md", "NEWS.md", "R/code.R")) put(worktree, file, "Plain text.")
+  put(worktree, ".git", paste("gitdir:", local_path))
+  expect_identical(report(worktree, worktree),
+                   list(shipped = character(), source = character()))
 
   # An installed package as R CMD check lays it out: the folder two levels
   # above the tests, the check folder, has no R folder. Its serialized files
@@ -715,6 +786,18 @@ test_that("Both scans report a local path planted in a package tree", {
   planted <- file.path(installed, "NEWS.md")
   expect_identical(report(installed, check),
                    list(shipped = planted, source = planted))
+
+  # The tests of a source folder run against an installed package: the two roots
+  # differ. The installed files are selected as those of an installed package,
+  # serialized files left out and the leftovers of a failing run read, and the R
+  # folder of the source tree is added.
+  put(installed, file.path("Meta", "package.rds"), local_path)
+  put(installed, file.path("tests", "testthat", "_problems", "test-f.R"), local_path)
+  put(worktree, file.path("R", "code.R"), paste("# see", local_path))
+  expect_setequal(
+    files_matching(shipped_scan_files(installed, worktree), shipped_scan_patterns()),
+    c(planted, file.path(installed, "tests", "testthat", "_problems", "test-f.R"),
+      file.path(worktree, "R", "code.R")))
 })
 
 # Requirement: Exact law of the sufficient statistic
@@ -746,9 +829,20 @@ test_that("Three WLE roots closer together than the grid are counted", {
 
 # Requirement: Exact scaled risk of the selection rule; Numerical range
 test_that("An underflowed no-choice atom still makes selection risk undefined", {
+  # Both coefficients are made 0 at the central atom, whose estimate is the
+  # difficulty and whose probability at ability 800 is about exp(-799.3).
+  original <- irtse:::rule_coefficients
+  testthat::local_mocked_bindings(rule_coefficients = function(a, eta, estimator) {
+    if (all(abs(eta) < 1e-8)) list(delta2 = 0, delta3 = 0) else {
+      original(a, eta, estimator)
+    }
+  }, .package = "irtse")
   r <- risk_diff(rep(1, 2), rep(0, 2), 800, "WLE", margin = 0)
   expect_true(is.na(r$smse_select))
   expect_identical(r$p_select[["none"]], 0)
+  r <- risk_diff(rep(1, 2), rep(0, 2), 0, "WLE", margin = 0)
+  expect_true(is.na(r$smse_select))
+  expect_lt(abs(r$p_select[["none"]] - 0.5), 1e-12)
 })
 
 # Requirement: Estimators on the sufficient statistic
@@ -1110,23 +1204,18 @@ test_that("Diagnostic windows may extend beyond the supported input range", {
 })
 
 # Requirement: Package metadata and documentation; Numerical range
-test_that("README and help retain both item-level accuracy qualifications", {
-  texts <- list()
-  readme <- testthat::test_path("..", "..", "README.md")
-  if (file.exists(readme)) texts$README <- readLines(readme, warn = FALSE)
-  for (name in c("se_info", "se_boot", "design_cumulants", "delta2", "delta3",
-                 "risk_diff", "se_diagnostic", "se_select")) {
-    rd_name <- paste0(name, ".Rd")
-    rd_path <- testthat::test_path("..", "..", "man", rd_name)
-    texts[[name]] <- if (file.exists(rd_path)) readLines(rd_path, warn = FALSE) else {
-      as.character(tools::Rd_db("irtse")[[rd_name]])
-    }
-  }
-  for (name in names(texts)) {
-    text <- gsub("\\s+", " ", paste(texts[[name]], collapse = " "))
-    expect_match(text, "cumulant polynomial near its zeros", fixed = TRUE, info = name)
-    expect_match(text, "theta - b", fixed = TRUE, info = name)
-  }
+expect_item_level_accuracy <- function(lines, name) {
+  text <- gsub("\\s+", " ", paste(lines, collapse = " "))
+  expect_match(text, "cumulant polynomial near its zeros", fixed = TRUE, info = name)
+  expect_match(text, "theta - b", fixed = TRUE, info = name)
+}
+test_that("README retains both item-level accuracy qualifications", {
+  expect_item_level_accuracy(source_readme(), "README")
+})
+
+# Requirement: Package metadata and documentation; Numerical range
+test_that("Help retains both item-level accuracy qualifications", {
+  for (name in template_pages) expect_item_level_accuracy(help_page_text(name), name)
 })
 
 # The text of a document after markup is removed, as the Example "documents on
@@ -1222,7 +1311,7 @@ risk_limit_sentences <- c(
     "side of either limit on which the exact risk lies."),
   platform = paste0(
     "The outcomes stated for the calls at the abilities -0.72 + 5e-9, -r + ",
-    "2^-52 and -r + 2^-49 and for the call with B were measured with R 4.6.1 ",
+    "2^-52 and -r + 2^-49 and for the call with B were measured with R 4.6.1 and 4.6.2 ",
     "on aarch64 macOS and can differ on another platform."),
   zero_diff = paste0(
     "A diff of 0 means the two risks are not distinguished in double precision,",
@@ -1256,13 +1345,6 @@ retired_risk_sentences <- c(
   "with B set to 1042 * log(2) / 512 the exact",
   "The outcomes of the calls named here")
 
-# Whether the tests run in the source folder of the package: the folder two
-# levels up is a source tree (is_source_tree(): an R folder and no file
-# Meta/package.rds), as opposed to an installed package, also one installed with its
-# tests, or the folder of R CMD check. A document that the source folder
-# should have is then required, not skipped.
-in_source_folder <- function() is_source_tree(testthat::test_path("..", ".."))
-
 # Requirement: Numerical range
 # A control of the predicate that the Example "documents on the limits of the
 # double range" states for the source folder; the specification has no
@@ -1289,24 +1371,20 @@ test_that("The source folder is told apart from an installed package", {
   expect_false(is_source_tree(tree("installed", "R", "Meta/package.rds")))
   expect_false(is_source_tree(tree("package_rds_only", character(), "Meta/package.rds")))
   expect_false(is_source_tree(tree("neither", character())))
+  # A source tree unpacked from a built package lacks the files that
+  # .Rbuildignore names; its DESCRIPTION has a Packaged field.
+  source <- file.path(base, "source")
+  writeLines("Package: control", file.path(source, "DESCRIPTION"))
+  expect_false(is_built_tree(source))
+  expect_true(in_source_folder(source))
+  built <- tree("built", "R")
+  writeLines(c("Package: control", "Packaged: 2000-01-01 00:00:00 UTC; someone"),
+             file.path(built, "DESCRIPTION"))
+  expect_true(is_source_tree(built))
+  expect_true(is_built_tree(built))
+  expect_false(in_source_folder(built))
+  expect_false(in_source_folder(file.path(base, "installed")))
 })
-
-# The exported functions whose help pages carry the template of the numerical
-# limits.
-template_pages <- c("se_info", "se_boot", "design_cumulants", "delta2", "delta3",
-                    "risk_diff", "se_diagnostic", "se_select")
-
-# A help page as text: its source file where the source folder is present, or,
-# in an installed package, the page from the Rd database `db`. The pieces of
-# the database are joined without a separator; a space between them would
-# stand between a code span and the comma, semicolon or bracket next to it.
-help_page_text <- function(name, db) {
-  if (in_source_folder()) {
-    rd_path <- testthat::test_path("..", "..", "man", paste0(name, ".Rd"))
-    return(readLines(rd_path, warn = FALSE))
-  }
-  paste(as.character(db[[paste0(name, ".Rd")]]), collapse = "")
-}
 
 # The rows of the Example "documents on the limits of the double range" for one
 # document, given as its lines.
@@ -1332,18 +1410,14 @@ expect_risk_limit_document <- function(lines, name) {
 # Scenario: Documents state the rules at the limits of the double range
 # spec-example: irtse-standard-errors / documents on the limits of the double range
 test_that("README states the rules at the limits of the double range", {
-  if (!in_source_folder()) skip("README.md is checked only in the source folder of the package")
-  readme <- testthat::test_path("..", "..", "README.md")
-  expect_true(file.exists(readme))
-  expect_risk_limit_document(readLines(readme, warn = FALSE), "README")
+  expect_risk_limit_document(source_readme(), "README")
 })
 
 # Requirement: Numerical range
 # Scenario: Documents state the rules at the limits of the double range
 # spec-example: irtse-standard-errors / documents on the limits of the double range
 test_that("The eight help pages state the rules at the limits of the double range", {
-  db <- if (in_source_folder()) NULL else tools::Rd_db("irtse")
-  for (name in template_pages) expect_risk_limit_document(help_page_text(name, db), name)
+  for (name in template_pages) expect_risk_limit_document(help_page_text(name), name)
 })
 
 # Requirement: Numerical range
@@ -1446,9 +1520,12 @@ test_that("The document sentence check compares fixed text from first word to fu
 # Requirement: Numerical range
 # Scenario: Documents state the rules at the limits of the double range
 test_that("No source help page contains a retired sentence on risks near the limits", {
+  if (!is_source_tree(testthat::test_path("..", ".."))) {
+    skip("The source help pages are checked only in the source folder of the package")
+  }
   man <- testthat::test_path("..", "..", "man")
-  if (!dir.exists(man)) skip("Source help pages not available in installed package")
   paths <- list.files(man, pattern = "[.]Rd$", full.names = TRUE)
+  expect_length(paths, 9L)
   bad <- vapply(paths, function(path) {
     text <- normalise_document_text(readLines(path, warn = FALSE))
     any(vapply(retired_risk_sentences, function(retired) {
@@ -1548,25 +1625,27 @@ test_that("The documents keep out the forms that the sentence check does not rea
   expect_identical(restriction_failures_of_file(readme, "readme"), character())
 })
 
-# TRUE on the version and platform on which the outcomes of the Example
+# TRUE on the versions and platform on which the outcomes of the Example
 # "documented outcomes" were measured.
 documented_platform <- function(major = R.version$major, minor = R.version$minor,
                                 arch = R.version$arch,
                                 sysname = Sys.info()[["sysname"]]) {
-  identical(c(major, minor, arch, sysname), c("4", "6.1", "aarch64", "Darwin"))
+  minor %in% c("6.1", "6.2") &&
+    identical(c(major, arch, sysname), c("4", "aarch64", "Darwin"))
 }
 
 # Requirement: Numerical range
 # Scenario: The documented outcomes on the platform they were measured on
 # spec-example: irtse-standard-errors / documented outcomes
-test_that("The documented outcomes hold with R 4.6.1 on aarch64 macOS", {
+test_that("The documented outcomes hold with R 4.6.1 and 4.6.2 on aarch64 macOS", {
   expect_true(documented_platform("4", "6.1", "aarch64", "Darwin"))
+  expect_true(documented_platform("4", "6.2", "aarch64", "Darwin"))
   expect_false(documented_platform("5", "6.1", "aarch64", "Darwin"))
-  expect_false(documented_platform("4", "6.2", "aarch64", "Darwin"))
+  expect_false(documented_platform("4", "6.3", "aarch64", "Darwin"))
   expect_false(documented_platform("4", "6.1", "x86_64", "Darwin"))
   expect_false(documented_platform("4", "6.1", "aarch64", "Linux"))
   if (!documented_platform()) {
-    skip("The documented outcomes were measured with R 4.6.1 on aarch64 macOS")
+    skip("The documented outcomes were measured with R 4.6.1 and 4.6.2 on aarch64 macOS")
   }
   q <- 2^-1074
   expect_identical(risk_diff(rep(1000, 3), c(-1.44, 0, 1.44), -0.72 + 5e-9,
@@ -1624,11 +1703,12 @@ test_that("The scan for local paths reads package text files only", {
              "pkg/.git/hooks/pre-commit.sample", ".git/config",
              "pkg/R/irtse", "pkg/NEWS.md", "pkg/R/risk.R", "pkg/man/se_boot.Rd",
              "pkg/.Rbuildignore", "pkg/tests/testthat/words.rds.txt",
-             "pkg/R/.gitkeep")
-  expect_identical(scannable_files(paths),
+             "pkg/R/.gitkeep", "pkg/inst/sub/.git")
+  expect_identical(scannable_files(paths, root = "pkg"),
                    c("pkg/R/irtse", "pkg/NEWS.md", "pkg/R/risk.R",
                      "pkg/man/se_boot.Rd", "pkg/.Rbuildignore",
-                     "pkg/tests/testthat/words.rds.txt", "pkg/R/.gitkeep"))
+                     "pkg/tests/testthat/words.rds.txt", "pkg/R/.gitkeep",
+                     "pkg/inst/sub/.git"))
   # Three bytes of a compressed index read as a drive path: the chance match
   # that the scan must not meet.
   compressed <- as.raw(c(0x34, 0x6e, 0x45, 0x3a, 0x5c, 0x58))
