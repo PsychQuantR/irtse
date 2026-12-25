@@ -52,7 +52,7 @@
 #'   identical items or a fixed item block repeated.
 #' }
 #'
-#' Exact enumeration stops above 100000 atoms or lattice width 1e6; the package
+#' Exact enumeration has the limits stated in [se_boot()]; the package
 #' stops instead of approximating. The MLE requires at least two items. A missing
 #' or non-unique root causes an error naming T.
 #' WLE roots are counted on a grid and at function extrema located by derivative

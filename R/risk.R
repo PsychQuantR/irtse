@@ -23,17 +23,20 @@
 #' reduce cancellation. Unlike [se_info()], [se_boot()] and [se_select()],
 #' this function uses scaled reports, multiplied by `sqrt(J)`.
 #'
-#' Exact enumeration stops above 2000 atoms or lattice width 1e6. The package
-#' stops instead of approximating. Missing or non-unique roots cause an error
-#' naming T. The optional rule is provisional; see [se_select()] for its scope.
+#' Exact enumeration stops above 2000 atoms. A commensurable design whose lattice
+#' is wider than 1e6 is enumerated by response patterns when these are at most
+#' 2000, and stops otherwise. The package stops instead of approximating.
+#' Missing or non-unique roots cause an error naming T. The optional rule is
+#' provisional; see [se_select()] for its scope.
 #'
-#' Running times measured on 2026-11-18 on an Apple M4 Mac mini (10 cores) with
-#' R 4.6.2, one call per R process, with the one-minute load average below 4
-#' before and after each call: 127 s at the limit, for 2001 equal
-#' discriminations (2000 atoms for the MLE), where the lattice width equals the
-#' number of items. This call uses the MLE. With the WLE, or with a wide
-#' lattice, a design with as many atoms can take much longer; no such call was
-#' timed.
+#' Running times measured on 2026-12-25 on a virtual machine with 4 cores of an
+#' Intel Xeon at 2.10 GHz (R 4.6.2, x86_64 Linux), one call per R process, with
+#' the one-minute load average below 4 before and after each call: 262 s for the
+#' MLE at the limit, for 2001 equal discriminations (2000 atoms), and 11 s for
+#' the WLE and 500 equal discriminations (501 atoms). All difficulties and the
+#' ability are 0 in these calls, and the lattice width equals the number of
+#' items. With a wide lattice a design with as many atoms can take much longer;
+#' no such call was timed.
 #'
 #' WLE roots are counted on a grid and at function extrema located by derivative
 #' sign changes and searches at sampled local extrema of the derivative.

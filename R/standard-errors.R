@@ -40,24 +40,33 @@ information_se <- function(a, eta) {
 #' conditioning, preserving small conditional probabilities. Item probabilities
 #' are computed as `log P = plogis(eta, log.p = TRUE)` and
 #' `log Q = plogis(-eta, log.p = TRUE)`, where `eta = a * (theta - b)`.
-#' Computation stops if the atom count exceeds 100000 or lattice width exceeds
-#' 1e6. The package stops instead of approximating. A missing or non-unique
-#' estimator root also causes an error naming the sufficient statistic T.
+#' Computation stops if the atom count exceeds 100000. A commensurable design
+#' whose lattice is wider than 1e6 (few items with very different
+#' discriminations) is enumerated by response patterns, as the design it is
+#' identified with, when these are at most 100000, and stops otherwise. The
+#' package stops instead of approximating. A missing or non-unique
+#' estimator root also causes an error naming the sufficient statistic T; with
+#' the WLE this is common when discriminations differ by a large factor.
 #'
-#' Running times measured on 2026-11-18 on an Apple M4 Mac mini (10 cores) with
-#' R 4.6.2, one call per R process, with the one-minute load average below 4
-#' before and after each call: 88.3 s for 3000 equal discriminations (2999
-#' atoms for the MLE), 547 s for `a = rep(c(1, 317), 315)` (630 items, 99854
-#' atoms for the MLE), 0.01 s for two items with lattice width 999999, and less
-#' than 0.01 s to refuse 150000 equal discriminations, whose lower bound of the
-#' atom count is above the limit. These calls use the MLE. With the WLE, or
-#' with more items near the same atom count or lattice width, a call can take
-#' much longer; no such call was timed.
+#' Running times measured on 2026-12-25 on a virtual machine with 4 cores of an
+#' Intel Xeon at 2.10 GHz (R 4.6.2, x86_64 Linux), one call per R process, with
+#' the one-minute load average below 4 before and after each call. For the MLE:
+#' 101 s for 3000 equal discriminations (2999 atoms), 844 s for
+#' `a = rep(c(1, 317), 315)` (630 items, 99854 atoms), less than 0.1 s for two
+#' items with lattice width 999999, and less than 0.1 s to refuse 150000 equal
+#' discriminations, whose lower bound of the atom count is above the limit. For
+#' the WLE: 21 s for 1000 equal discriminations (1001 atoms). All difficulties
+#' and the ability are 0 in these calls. With more items near the same atom
+#' count or lattice width a call can take much longer; no such call was timed.
 #'
 #' WLE roots are counted on a grid and at function extrema located by derivative
 #' sign changes and searches at sampled local extrema of the derivative.
 #' Features narrower than the grid spacing can still be missed; this count
-#' does not certify global uniqueness.
+#' does not certify global uniqueness. The grid has at least 40 points per item
+#' and, for every distinct item whose discrimination is high for the spacing of
+#' that grid, 2001 further points. The search keeps several vectors of the
+#' length of the grid, about 130 KB of memory for each such item, or more than
+#' 1 GB for 10000 of them.
 #' @template numerical-accuracy
 #' @export
 #' @examples

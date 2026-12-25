@@ -23,12 +23,13 @@ diagnostic built on them.
 - **Exact computations** (no Monte Carlo, no approximation): `se_boot()` and
   `risk_diff()`. They enumerate the law of the sufficient statistic
   `T = sum(a * X)`: on a lattice when the discriminations are equal or are
-  integer multiples of a common unit, and pattern by pattern otherwise. Item
+  integer multiples of a common unit, and pattern by pattern otherwise or when
+  that lattice is wider than 1e6. Item
   probabilities are computed on the log scale with `plogis(..., log.p = TRUE)`, so
   the law stays accurate at extreme abilities. `se_boot()` stops with an
-  error above 100000 atoms, `risk_diff()` above 2000 atoms, and either above a
-  lattice width of 1e6; the error states which limit and why. The package never
-  falls back to an approximation.
+  error above 100000 atoms and `risk_diff()` above 2000; for a lattice wider
+  than 1e6 the response patterns are the atoms. The error states which limit
+  and why. The package never falls back to an approximation.
 - **Closed forms**: `se_info()` (the information-based standard error) and
   `design_cumulants()`.
 - **Asymptotic coefficients**: `delta2()` and `delta3()` are the coefficients
@@ -142,7 +143,7 @@ remain subject to the following numerical limits.
   that the outcome agrees with the side of either limit on which the exact risk
   lies. The outcomes stated for the calls at the abilities `-0.72 + 5e-9`,
   `-r + 2^-52` and `-r + 2^-49` and for the call with `B` were measured with
-  R 4.6.1 on aarch64 macOS and can differ on another platform.
+  R 4.6.1 and 4.6.2 on aarch64 macOS and can differ on another platform.
   For `diff`, cancellation multiplies the errors of its terms by its condition
   number (the sum of the absolute terms divided by the absolute sum). Nothing
   said above about the limits of the double range or about subnormal values
@@ -163,7 +164,7 @@ remain subject to the following numerical limits.
   In the fifth case, the term of an item is formed from its cumulant
   polynomial (`1 - 6u` for `k4`, `1 - 12u` for `k5`, and so on), and that
   polynomial can be computed as exactly 0 where its value is not. With R 4.6.1
-  on aarch64 macOS, `design_cumulants(1, 0, acosh(2))` returns `k4` = 0 and
+  and 4.6.2 on aarch64 macOS, `design_cumulants(1, 0, acosh(2))` returns `k4` = 0 and
   `design_cumulants(1, 0, 2.2924316695611773)` returns `k5` = 0, although their
   values at the computed logits are about -1.3e-17 and 2.3e-17.
 - Discriminations are identified with a commensurable design when multiplying
@@ -250,7 +251,13 @@ on all responses (the proofs have not been published):
 
 ## Installation
 
-Not yet published. `irtse` depends only on base R (`stats`).
+`irtse` is not on CRAN. Install the development version from GitHub:
+
+```r
+remotes::install_github("PsychQuantR/irtse")
+```
+
+It depends only on base R (`stats`).
 
 ## Tests
 

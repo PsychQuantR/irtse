@@ -2,6 +2,45 @@
 
 Unreleased development version.
 
+* `delta3()` returns the third-order coefficient for the WLE as well, from its
+  own closed form; it returned `NA` with a message before. The `delta3` field of
+  `se_diagnostic()` and `se_select()` is that number under the WLE.
+  This changes results of the provisional rule under the WLE: within `margin`
+  the sign of Delta_3 now decides, where the rule made no choice before, so
+  `choice`, `se` and `reason` of `se_select()` and `smse_select` and `p_select`
+  of `risk_diff(..., margin = )` can differ. At an extreme ability or estimate
+  where Delta_3 is not representable, `se_diagnostic()`, `se_select()` and
+  `risk_diff(..., margin = )` now stop under the WLE, as they do under the MLE.
+  `se_info()`, `se_boot()`, `delta2()`, everything under the MLE and
+  `risk_diff()` without `margin` are unchanged.
+
+* The help page of `se_select()` and the README state the scope of the rule for
+  both estimators, and that the proofs have not been published.
+
+* A design with few items whose lattice is wider than 1e6, such as `a = c(1,
+  999.999)`, is enumerated by its response patterns when these are within the
+  atom limit of the calling function. It was refused before. With the WLE such
+  a design usually has several roots, and the call stops for that reason.
+
+* Exact enumeration is faster and returns the same doubles. The search for WLE
+  roots evaluates its grid once instead of once for every total; bisections
+  whose outcome is certain are followed without evaluating the estimating
+  equation; on a wide lattice with few attainable totals the law is carried on
+  those totals only. On one machine (R 4.6.2, x86_64 Linux) `se_boot(rep(1, J),
+  seq(-2, 2, length.out = J), 0, "WLE")` took 26 s at J = 100 and now takes
+  0.5 s, the same call with the MLE took 31 s at J = 1000 and now takes 12.5 s,
+  and one evaluation of the law for `a = c(999, rep(0.001, 999))` took 110 s and
+  now takes 0.1 s.
+
+* The help page of `se_boot()` states the memory of the grid on which WLE roots
+  are searched.
+
+* The outcomes near the limits of the double range are documented for R 4.6.1
+  and 4.6.2 on aarch64 macOS.
+
+* The running times on the help pages of `se_boot()` and `risk_diff()` were
+  measured again, now also for the WLE and on another machine.
+
 * Root solving evaluates the estimating equation in blocks of at most
   `max(1, floor(1e6 / J))` abilities, so its memory no longer grows with the
   number of totals times J. Returned values and errors are unchanged. For
@@ -10,11 +49,10 @@ Unreleased development version.
   before, and is 178, 254 and 261 MB at J = 750, 1500 and 3000 now; the peak
   resident memory at J = 3000 fell from 5.2 GB to 1.4 GB. When the number of
   totals times J exceeds 1e6, so that root solving runs in more than one block,
-  the blocks add running time, more for more items; this change does not
-  otherwise address the running time.
+  the blocks add running time, more for more items.
 
 * The help pages of `se_boot()` and `risk_diff()` give measured running times
-  of calls near each limit of exact enumeration, with the machine, the R
+  of calls near the limits of exact enumeration, with the machine, the R
   version and the load under which they were measured.
 
 * A lattice design whose number of attainable totals is certainly above the
@@ -96,8 +134,7 @@ Unreleased development version.
 * `design_cumulants()`: design averages k2 to k7.
 * `delta2()`, `delta3()`: closed forms of the second- and third-order
   coefficients of the difference of the two scaled mean squared errors; the
-  MLE and the WLE have separate Delta_2, and `delta3()` returns `NA` for the
-  WLE.
+  MLE and the WLE have separate closed forms.
 * `risk_diff()`: exact finite-length scaled mean squared errors and their
   difference; with `margin`, also the exact scaled risk of the selection rule.
 * `se_diagnostic()`: Delta_2, Delta_3, the sign of Delta_2 and the nearest zero
@@ -105,6 +142,6 @@ Unreleased development version.
 * `se_select()`: provisional selection rule with a required `margin`; not a
   recommendation (see the README for what is and is not known about it).
 * Exact enumeration stops with an error above its limits (100000 atoms for
-  `se_boot()`, 2000 for `risk_diff()`, lattice width 1e6), stating the limit
+  `se_boot()`, 2000 for `risk_diff()`), stating the limit
   and the reason, instead of approximating.
 * No dependency other than `stats`.

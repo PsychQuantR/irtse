@@ -161,14 +161,7 @@ test_that("Invalid margins", {
 # spec-example: irtse-selection-rule / explicit margin and no choice
 test_that("Documented lack of guarantees", {
   getExportedValue("irtse", "se_select")
-  rd_path <- testthat::test_path("..", "..", "man", "se_select.Rd")
-  if (file.exists(rd_path)) {
-    help_text <- paste(readLines(rd_path, warn = FALSE), collapse = "\n")
-  } else {
-    help_text <- paste(
-      as.character(tools::Rd_db("irtse")[["se_select.Rd"]]), collapse = ""
-    )
-  }
+  help_text <- paste(help_page_text("se_select"), collapse = "\n")
 
   expect_match(help_text, "provisional", fixed = TRUE)
   expect_match(help_text, "no guarantee", fixed = TRUE)
@@ -178,14 +171,7 @@ test_that("Documented lack of guarantees", {
 # spec-example: irtse-selection-rule / documented selection scope
 test_that("Help page states the scope", {
   getExportedValue("irtse", "se_diagnostic")
-  rd_path <- testthat::test_path("..", "..", "man", "se_select.Rd")
-  if (file.exists(rd_path)) {
-    help_text <- paste(readLines(rd_path, warn = FALSE), collapse = "\n")
-  } else {
-    help_text <- paste(
-      as.character(tools::Rd_db("irtse")[["se_select.Rd"]]), collapse = ""
-    )
-  }
+  help_text <- paste(help_page_text("se_select"), collapse = "\n")
 
   for (phrase in c(
     "not a recommendation", "J^(-3/2)", "fixed test length", "not been published"
@@ -198,13 +184,8 @@ test_that("Help page states the scope", {
 # Requirement: Documented scope of the selection rule
 # spec-example: irtse-selection-rule / documented selection scope
 test_that("README states the scope", {
-  readme_path <- testthat::test_path("..", "..", "README.md")
-  if (!file.exists(readme_path)) {
-    skip("README not available in installed package")
-  }
-
+  readme <- paste(source_readme(), collapse = "\n")
   getExportedValue("irtse", "se_diagnostic")
-  readme <- paste(readLines(readme_path, warn = FALSE), collapse = "\n")
 
   for (phrase in c(
     "not a recommendation", "J^(-3/2)", "fixed test length", "not been published"

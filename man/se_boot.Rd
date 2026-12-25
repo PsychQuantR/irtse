@@ -31,24 +31,33 @@ enumerate response patterns. The law is convolved on the log scale before
 conditioning, preserving small conditional probabilities. Item probabilities
 are computed as \verb{log P = plogis(eta, log.p = TRUE)} and
 \verb{log Q = plogis(-eta, log.p = TRUE)}, where \code{eta = a * (theta - b)}.
-Computation stops if the atom count exceeds 100000 or lattice width exceeds
-1e6. The package stops instead of approximating. A missing or non-unique
-estimator root also causes an error naming the sufficient statistic T.
+Computation stops if the atom count exceeds 100000. A commensurable design
+whose lattice is wider than 1e6 (few items with very different
+discriminations) is enumerated by response patterns, as the design it is
+identified with, when these are at most 100000, and stops otherwise. The
+package stops instead of approximating. A missing or non-unique
+estimator root also causes an error naming the sufficient statistic T; with
+the WLE this is common when discriminations differ by a large factor.
 
-Running times measured on 2026-11-18 on an Apple M4 Mac mini (10 cores) with
-R 4.6.2, one call per R process, with the one-minute load average below 4
-before and after each call: 88.3 s for 3000 equal discriminations (2999
-atoms for the MLE), 547 s for \code{a = rep(c(1, 317), 315)} (630 items, 99854
-atoms for the MLE), 0.01 s for two items with lattice width 999999, and less
-than 0.01 s to refuse 150000 equal discriminations, whose lower bound of the
-atom count is above the limit. These calls use the MLE. With the WLE, or
-with more items near the same atom count or lattice width, a call can take
-much longer; no such call was timed.
+Running times measured on 2026-12-25 on a virtual machine with 4 cores of an
+Intel Xeon at 2.10 GHz (R 4.6.2, x86_64 Linux), one call per R process, with
+the one-minute load average below 4 before and after each call. For the MLE:
+101 s for 3000 equal discriminations (2999 atoms), 844 s for
+\code{a = rep(c(1, 317), 315)} (630 items, 99854 atoms), less than 0.1 s for two
+items with lattice width 999999, and less than 0.1 s to refuse 150000 equal
+discriminations, whose lower bound of the atom count is above the limit. For
+the WLE: 21 s for 1000 equal discriminations (1001 atoms). All difficulties
+and the ability are 0 in these calls. With more items near the same atom
+count or lattice width a call can take much longer; no such call was timed.
 
 WLE roots are counted on a grid and at function extrema located by derivative
 sign changes and searches at sampled local extrema of the derivative.
 Features narrower than the grid spacing can still be missed; this count
-does not certify global uniqueness.
+does not certify global uniqueness. The grid has at least 40 points per item
+and, for every distinct item whose discrimination is high for the spacing of
+that grid, 2001 further points. The search keeps several vectors of the
+length of the grid, about 130 KB of memory for each such item, or more than
+1 GB for 10000 of them.
 }
 \section{Supported range}{
 
@@ -152,7 +161,7 @@ a relative 9.9e-15 and the call returned 1.7976931348622732e308. In general
 the package does not claim that the outcome agrees with the side of either
 limit on which the exact risk lies. The outcomes stated for the calls at the
 abilities \code{-0.72 + 5e-9}, \code{-r + 2^-52} and \code{-r + 2^-49} and for the call
-with \code{B} were measured with R 4.6.1 on aarch64 macOS and can differ on
+with \code{B} were measured with R 4.6.1 and 4.6.2 on aarch64 macOS and can differ on
 another platform.
 For \code{diff}, cancellation multiplies the errors of its terms by its condition
 number (the sum of the absolute terms divided by the absolute sum). Nothing
@@ -169,7 +178,7 @@ field name.
 The fifth exception is a design average whose item terms are all computed as
 0: the term of an item is formed from its cumulant polynomial (\verb{1 - 6u} for
 \code{k4}, \verb{1 - 12u} for \code{k5}, and so on), and that polynomial can be computed as
-exactly 0 where its value is not. With R 4.6.1 on aarch64 macOS,
+exactly 0 where its value is not. With R 4.6.1 and 4.6.2 on aarch64 macOS,
 \code{design_cumulants(1, 0, acosh(2))} returns \code{k4} = 0 and
 \code{design_cumulants(1, 0, 2.2924316695611773)} returns \code{k5} = 0, although
 their values at the computed logits are about -1.3e-17 and 2.3e-17.
